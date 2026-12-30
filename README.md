@@ -18,6 +18,8 @@ Responsive web app MVP for a family care workspace.
 5. In Supabase **Authentication → URL Configuration**, set the Site URL to that exact address and add it to Redirect URLs.
 6. Keep email confirmation enabled for real family accounts. Register with an email address and confirm it before signing in.
 
+If a Pages deployment stays queued, cancel that run from **Actions**, then push a new commit to `main) to trigger a fresh deployment. Check the new run before treating the site as published.
+
 ## Safety and known gaps
 - Medication instructions must be copied from a current label/prescription or confirmed with a clinician/pharmacist. This app does not infer dosage or timing and is not medical advice.
 - Family invitation/join flow is not implemented yet; the first account can create a household, but adding the other family member needs the next implementation step.
