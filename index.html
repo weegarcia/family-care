@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f1e9">
+  <meta name="description" content="Family Care — พื้นที่ช่วยกันดูแลคนในครอบครัว">
+  <title>Family Care</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">♡</span><span>Family Care<small>ดูแลกันไป ทีละวัน</small></span></a>
+      <button id="signout" class="quiet hidden" type="button">ออกจากระบบ</button>
+    </header>
+
+    <section id="auth-view" class="auth-layout">
+      <div class="intro">
+        <p class="eyebrow">FAMILY FIRST</p>
+        <h1>การดูแลที่ไม่ต้อง<br>แบกไว้คนเดียว</h1>
+        <p>พื้นที่ส่วนตัวของครอบครัว สำหรับช่วยกันจำ แบ่งงาน และบันทึกสิ่งที่เกิดขึ้นจริง</p>
+      </div>
+      <form id="auth-form" class="panel auth-panel">
+        <h2 id="auth-heading">เข้าสู่ระบบ</h2>
+        <label>อีเมล<input id="email" type="email" autocomplete="email" required></label>
+        <label>รหัสผ่าน<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <button id="auth-submit" class="primary" type="submit">เข้าสู่ระบบ</button>
+        <button id="toggle-auth" class="text-button" type="button">ยังไม่มีบัญชี? สมัครสมาชิก</button>
+        <p id="auth-message" class="message" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section id="setup-view" class="panel setup-panel hidden">
+      <p class="eyebrow">เริ่มต้นใช้งาน</p>
+      <h1>สร้างพื้นที่ครอบครัว</h1>
+      <p>ตั้งชื่อพื้นที่ที่สมาชิกในบ้านจะใช้ร่วมกัน</p>
+      <form id="household-form">
+        <label>ชื่อครอบครัว<input id="household-name" maxlength="100" placeholder="เช่น บ้านของเรา" required></label>
+        <button class="primary" type="submit">สร้างพื้นที่ครอบครัว</button>
+      </form>
+      <p id="setup-message" class="message" aria-live="polite"></p>
+    </section>
+
+    <section id="app-view" class="hidden">
+      <div class="welcome-row">
+        <div><p class="eyebrow">พื้นที่ครอบครัว</p><h1 id="household-title">วันนี้ของเรา</h1></div>
+        <span id="user-email" class="user-chip"></span>
+      </div>
+      <nav class="tabs" aria-label="เมนูหลัก">
+        <button class="tab active" data-tab="today">วันนี้</button>
+        <button class="tab" data-tab="tasks">กิจวัตร</button>
+        <button class="tab" data-tab="medicines">ข้อมูลยา</button>
+        <button class="tab" data-tab="appointments">นัดโรงพยาบาล</button>
+      </nav>
+
+      <section id="tab-today" class="tab-panel">
+        <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>สิ่งที่ต้องดูแล</h2></div><span id="today-date" class="muted"></span></div>
+        <div class="summary-grid">
+          <article class="summary-card"><span>งานที่บันทึกไว้วันนี้</span><strong id="task-total">0</strong></article>
+          <article class="summary-card"><span>ทำเสร็จแล้ว</span><strong id="task-done">0</strong></article>
+          <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="appointment-total">0</strong></article>
+        </div>
+        <div class="panel"><h3>งานวันนี้</h3><div id="today-tasks" class="stack-list"><p class="empty">ยังไม่มีงานที่บันทึกไว้</p></div></div>
+        <div class="panel"><h3>นัดที่กำลังจะถึง</h3><div id="upcoming-appointments" class="stack-list"><p class="empty">ยังไม่มีนัด</p></div></div>
+      </section>
+
+      <section id="tab-tasks" class="tab-panel hidden">
+        <div class="section-heading"><div><p class="eyebrow">CARE ROUTINE</p><h2>กิจวัตรและงานดูแล</h2></div></div>
+        <form id="task-form" class="panel form-grid">
+          <h3 class="full">เพิ่มงานดูแล</h3>
+          <label>ชื่องาน<input id="task-title" maxlength="160" placeholder="เช่น เตรียมอาหารเช้า" required></label>
+          <label>ประเภท<select id="task-category"><option value="meal">อาหาร</option><option value="medication">ยา</option><option value="hygiene">เช็ดตัว / สุขอนามัย</option><option value="bathroom">ช่วยเข้าห้องน้ำ</option><option value="shopping">ซื้อของ</option><option value="cooking">ทำอาหาร</option><option value="hospital_call">ติดต่อโรงพยาบาล</option><option value="other">อื่น ๆ</option></select></label>
+          <label>เวลาโดยประมาณ<input id="task-time" type="time"></label>
+          <label class="full">รายละเอียดเพิ่มเติม<textarea id="task-details" rows="2" placeholder="ใส่เฉพาะสิ่งที่ครอบครัวตกลงกัน"></textarea></label>
+          <button class="primary full" type="submit">เพิ่มงาน</button>
+          <p id="task-message" class="message full" aria-live="polite"></p>
+        </form>
+        <div class="panel"><h3>รายการงานที่ใช้อยู่</h3><div id="task-list" class="stack-list"></div></div>
+      </section>
+
+      <section id="tab-medicines" class="tab-panel hidden">
+        <div class="section-heading"><div><p class="eyebrow">MEDICATION NOTES</p><h2>ข้อมูลยา</h2></div></div>
+        <p class="notice">บันทึกตามฉลาก ใบสั่งยา หรือข้อมูลที่ยืนยันกับแพทย์/เภสัชกรเท่านั้น แอปจะไม่คาดเดาขนาดหรือเวลาใช้ยา</p>
+        <form id="medicine-form" class="panel form-grid">
+          <h3 class="full">เพิ่มข้อมูลยา</h3>
+          <label>ชื่อยา (ภาษาไทย)<input id="med-thai" maxlength="160"></label>
+          <label>ชื่อยา (English)<input id="med-english" maxlength="160"></label>
+          <label>Generic name<input id="med-generic" maxlength="160"></label>
+          <label>ความแรงและรูปแบบยา<input id="med-strength" maxlength="160" placeholder="ตามฉลาก"></label>
+          <label class="full">วิธีรับประทานที่ยืนยันแล้ว<textarea id="med-directions" rows="2" placeholder="คัดตามฉลาก/ใบสั่งยา ห้ามเดา"></textarea></label>
+          <label class="full">คำเตือนพิเศษ (ถ้ามี)<textarea id="med-warnings" rows="2"></textarea></label>
+          <label>แหล่งที่มา<select id="med-source"><option value="prescription">ใบสั่งแพทย์</option><option value="pharmacist">ซื้อหลังปรึกษาเภสัชกร</option><option value="other">อื่น ๆ</option><option value="unknown">ยังไม่ทราบ</option></select></label>
+          <label>สถานะตรวจสอบ<select id="med-verified"><option value="pending">รอตรวจสอบ</option><option value="needs_review">ต้องตรวจทาน</option></select></label>
+          <button class="primary full" type="submit">บันทึกข้อมูลยา</button>
+          <p id="medicine-message" class="message full" aria-live="polite"></p>
+        </form>
+        <div class="panel"><h3>รายการยา</h3><div id="medicine-list" class="stack-list"></div></div>
+      </section>
+
+      <section id="tab-appointments" class="tab-panel hidden">
+        <div class="section-heading"><div><p class="eyebrow">HOSPITAL VISITS</p><h2>นัดโรงพยาบาล</h2></div></div>
+        <p class="notice">คำเตรียมตัวต้องคัดจากคำสั่งของโรงพยาบาลหรือแพทย์สำหรับนัดนั้นโดยตรง</p>
+        <form id="appointment-form" class="panel form-grid">
+          <h3 class="full">เพิ่มนัดหมาย</h3>
+          <label>โรงพยาบาล<input id="appt-hospital" maxlength="160"></label>
+          <label>แผนก / แพทย์<input id="appt-department" maxlength="160"></label>
+          <label>วันและเวลา<input id="appt-date" type="datetime-local" required></label>
+          <label class="full">รายละเอียดนัด<textarea id="appt-details" rows="2"></textarea></label>
+          <button class="primary full" type="submit">บันทึกนัดหมาย</button>
+          <p id="appointment-message" class="message full" aria-live="polite"></p>
+        </form>
+        <div class="panel"><h3>รายการนัด</h3><div id="appointment-list" class="stack-list"></div></div>
+      </section>
+    </section>
+    <footer>ข้อมูลนี้ใช้ร่วมกันเฉพาะสมาชิกครอบครัวที่ได้รับอนุญาต · Family Care</footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
