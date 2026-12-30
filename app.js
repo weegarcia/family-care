@@ -1,0 +1,125 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
+
+const SUPABASE_URL = "https://ytwaaghayvitoaxurkmu.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_LfAreVfAPuaJEg-v8saB5Q_nJBhT3hk";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let user = null;
+let householdId = null;
+let householdName = "";
+let isSignup = false;
+let tasks = [];
+let appointments = [];
+
+const $ = (id) => document.getElementById(id);
+const show = (id) => $(id).classList.remove("hidden");
+const hide = (id) => $(id).classList.add("hidden");
+const msg = (id, text, success=false) => { $(id).textContent = text || ""; $(id).classList.toggle("success", success); };
+const localDate = (d=new Date()) => { const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,"0"); const day=String(d.getDate()).padStart(2,"0"); return `${y}-${m}-${day}`; };
+const dateTime = (v) => v ? new Date(v).toLocaleString("th-TH",{dateStyle:"medium",timeStyle:"short"}) : "";
+const esc = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const categoryNames = {meal:"อาหาร",medication:"ยา",hygiene:"เช็ดตัว / สุขอนามัย",bathroom:"ช่วยเข้าห้องน้ำ",shopping:"ซื้อของ",cooking:"ทำอาหาร",hospital_call:"ติดต่อโรงพยาบาล",other:"อื่น ๆ"};
+
+function setAuthMode() {
+  $("auth-heading").textContent = isSignup ? "สร้างบัญชีครอบครัว" : "เข้าสู่ระบบ";
+  $("auth-submit").textContent = isSignup ? "สมัครสมาชิก" : "เข้าสู่ระบบ";
+  $("toggle-auth").textContent = isSignup ? "มีบัญชีแล้ว? เข้าสู่ระบบ" : "ยังไม่มีบัญชี? สมัครสมาชิก";
+  $("password").autocomplete = isSignup ? "new-password" : "current-password";
+}
+$("toggle-auth").addEventListener("click",()=>{isSignup=!isSignup;setAuthMode();msg("auth-message","");});
+$("auth-form").addEventListener("submit",async(e)=>{
+  e.preventDefault(); const email=$("email").value.trim(); const password=$("password").value;
+  $("auth-submit").disabled=true; msg("auth-message","กำลังดำเนินการ…");
+  try {
+    const result = isSignup ? await supabase.auth.signUp({email,password}) : await supabase.auth.signInWithPassword({email,password});
+    if(result.error) throw result.error;
+    if(isSignup && !result.data.session){msg("auth-message","สมัครสมาชิกแล้ว กรุณาเปิดอีเมลเพื่อยืนยันบัญชี จากนั้นกลับมาเข้าสู่ระบบ",true);return;}
+    user=result.data.user; await boot();
+  } catch(err){msg("auth-message",err.message || "เกิดข้อผิดพลาด");}
+  finally{$("auth-submit").disabled=false;}
+});
+
+$("signout").addEventListener("click",async()=>{await supabase.auth.signOut();});
+supabase.auth.onAuthStateChange((_event,session)=>{user=session?.user||null; if(user) boot(); else renderSignedOut();});
+
+function renderSignedOut(){hide("app-view");hide("setup-view");show("auth-view");hide("signout");}
+async function boot(){
+  if(!user) return;
+  hide("auth-view"); show("signout"); $("user-email").textContent=user.email||"สมาชิก";
+  const {data,error}=await supabase.from("household_members").select("household_id,role,households(id,name)").eq("user_id",user.id).limit(1).maybeSingle();
+  if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
+  if(!data){hide("app-view");show("setup-view");return;}
+  householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
+  $("household-title").textContent=householdName;
+  hide("setup-view");show("app-view");
+  await refreshAll();
+}
+$("household-form").addEventListener("submit",async(e)=>{
+  e.preventDefault(); const name=$("household-name").value.trim(); if(!name)return;
+  msg("setup-message","กำลังสร้างพื้นที่…");
+  const {data,error}=await supabase.rpc("create_household",{p_name:name});
+  if(error){msg("setup-message",error.message);return;}
+  householdId=data; householdName=name; await boot();
+});
+
+document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===btn));
+  document.querySelectorAll(".tab-panel").forEach(x=>x.classList.add("hidden"));
+  show("tab-"+btn.dataset.tab);
+}));
+
+async function refreshAll(){await Promise.all([loadTasks(),loadAppointments(),loadMedicines()]); renderToday();}
+async function loadTasks(){
+  const {data,error}=await supabase.from("care_tasks").select("*").eq("household_id",householdId).eq("is_active",true).order("scheduled_time",{ascending:true,nullsFirst:false});
+  if(error){msg("task-message",error.message);return;} tasks=data||[];
+  const {data:logs}=await supabase.from("care_task_logs").select("*").eq("household_id",householdId).eq("task_date",localDate()).order("recorded_at",{ascending:false});
+  const latest={}; for(const l of (logs||[])) if(!latest[l.task_id]) latest[l.task_id]=l;
+  tasks=tasks.map(t=>({...t,todayLog:latest[t.id]}));
+  $("task-list").innerHTML=tasks.length?tasks.map(taskHtml).join(""):'<p class="empty">ยังไม่มีงาน กดเพิ่มงานที่ครอบครัวต้องการใช้จริงได้เลย</p>';
+  $("today-tasks").innerHTML=tasks.length?tasks.map(taskHtml).join(""):'<p class="empty">ยังไม่มีงานที่บันทึกไว้</p>';
+  document.querySelectorAll("[data-done]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.done,"done")));
+  document.querySelectorAll("[data-pending]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.pending,"pending")));
+}
+function taskHtml(t){
+  const status=t.todayLog?.status==="done"?"ทำแล้ว":t.todayLog?.status==="postponed"?"เลื่อน":t.todayLog?.status==="uncertain"?"ไม่แน่ใจ":"ยังไม่บันทึก";
+  const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
+  return `<div class="list-item"><div><strong>${esc(t.title)}</strong><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div>${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}</div></div>`;
+}
+async function logTask(id,status){
+  const {error}=await supabase.from("care_task_logs").insert({household_id:householdId,task_id:id,task_date:localDate(),status,completed_by:status==="done"?user.id:null,recorded_by:user.id});
+  if(error){alert("บันทึกไม่สำเร็จ: "+error.message);return;} await loadTasks(); renderToday();
+}
+$("task-form").addEventListener("submit",async(e)=>{
+  e.preventDefault(); const payload={household_id:householdId,title:$("task-title").value.trim(),category:$("task-category").value,scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,created_by:user.id};
+  const {error}=await supabase.from("care_tasks").insert(payload); if(error){msg("task-message",error.message);return;}
+  e.target.reset();msg("task-message","เพิ่มงานแล้ว",true);await loadTasks();renderToday();
+});
+
+async function loadAppointments(){
+  const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").order("appointment_at",{ascending:true});
+  if(error){msg("appointment-message",error.message);return;} appointments=data||[];
+  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"นัดโรงพยาบาล")}</strong><small>${dateTime(a.appointment_at)} · ${esc(a.department||"ไม่ระบุแผนก")}${a.details?" · "+esc(a.details):""}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
+  $("appointment-list").innerHTML=html;$("upcoming-appointments").innerHTML=html;
+}
+$("appointment-form").addEventListener("submit",async(e)=>{
+  e.preventDefault();const payload={household_id:householdId,hospital_name:$("appt-hospital").value.trim()||null,department:$("appt-department").value.trim()||null,appointment_at:new Date($("appt-date").value).toISOString(),details:$("appt-details").value.trim()||null,created_by:user.id};
+  const {error}=await supabase.from("appointments").insert(payload);if(error){msg("appointment-message",error.message);return;}
+  e.target.reset();msg("appointment-message","บันทึกนัดแล้ว",true);await loadAppointments();renderToday();
+});
+async function loadMedicines(){
+  const {data,error}=await supabase.from("medications").select("*").eq("household_id",householdId).order("created_at",{ascending:false});
+  if(error){msg("medicine-message",error.message);return;}
+  $("medicine-list").innerHTML=(data||[]).length?data.map(m=>`<div class="list-item"><div><strong>${esc(m.thai_name||m.english_name||"ยังไม่ระบุชื่อยา")}</strong><small>${esc(m.english_name||"")} ${m.generic_name?"· "+esc(m.generic_name):""}<br>${esc(m.strength_and_form||"")} · สถานะ: ${m.verification_status==="verified"?"ตรวจสอบแล้ว":m.verification_status==="needs_review"?"ต้องตรวจทาน":"รอตรวจสอบ"}<br>${esc(m.directions||"ยังไม่มีวิธีใช้ที่ยืนยัน")}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีข้อมูลยา เพิ่มเฉพาะข้อมูลที่ตรวจสอบจากฉลากหรือผู้เชี่ยวชาญแล้ว</p>';
+}
+$("medicine-form").addEventListener("submit",async(e)=>{
+  e.preventDefault();const payload={household_id:householdId,thai_name:$("med-thai").value.trim()||null,english_name:$("med-english").value.trim()||null,generic_name:$("med-generic").value.trim()||null,strength_and_form:$("med-strength").value.trim()||null,directions:$("med-directions").value.trim()||null,special_warnings:$("med-warnings").value.trim()||null,source_type:$("med-source").value,verification_status:$("med-verified").value,created_by:user.id};
+  if(!payload.thai_name&&!payload.english_name&&!payload.generic_name){msg("medicine-message","กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");return;}
+  const {error}=await supabase.from("medications").insert(payload);if(error){msg("medicine-message",error.message);return;}
+  e.target.reset();msg("medicine-message","บันทึกข้อมูลยาแล้ว",true);await loadMedicines();
+});
+function renderToday(){
+  $("today-date").textContent=new Date().toLocaleDateString("th-TH",{dateStyle:"long"});
+  $("task-total").textContent=tasks.length;
+  $("task-done").textContent=tasks.filter(t=>t.todayLog?.status==="done").length;
+  $("appointment-total").textContent=appointments.length;
+}
+supabase.auth.getSession().then(({data})=>{user=data.session?.user||null;if(user)boot();else renderSignedOut();});
