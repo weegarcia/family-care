@@ -583,8 +583,8 @@ for delete to authenticated using (
 drop policy if exists "household members can view family profiles" on public.family_profiles;
 drop policy if exists "members can update their own family profile" on public.family_profiles;
 drop policy if exists "household managers can create family profiles" on public.family_profiles;
-create policy "authorized members can view family profiles" on public.family_profiles
-for select to authenticated using (private.can_view_family_profile(id));
+create policy "household members can view basic family profiles" on public.family_profiles
+for select to authenticated using (private.is_household_member(household_id));
 create policy "authorized members can update family profiles" on public.family_profiles
 for update to authenticated using (private.can_manage_family_profile(id))
 with check (private.can_manage_family_profile(id));
@@ -762,3 +762,58 @@ grant select on public.family_profile_permissions to authenticated;
 revoke all on public.family_profiles from public, anon, authenticated;
 grant select on public.family_profiles to authenticated;
 grant update(display_name, avatar_key) on public.family_profiles to authenticated;
+
+
+-- Invite an existing profile to connect its own durable login later (no duplicate profile).
+drop function if exists public.create_family_invite(uuid,text,text);
+drop function if exists private.create_family_invite(uuid,text,text);
+
+create or replace function private.create_family_profile_invite(p_profile_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_profile public.family_profiles%rowtype; v_token text; v_expires_at timestamptz := now()+interval '7 days';
+begin
+  if not private.can_manage_family_profile(p_profile_id) then
+    raise exception 'Not allowed to invite someone to this profile' using errcode='42501';
+  end if;
+  select * into v_profile from public.family_profiles where id=p_profile_id for update;
+  if not found then raise exception 'Family profile not found' using errcode='P0002'; end if;
+  if v_profile.auth_user_id is not null then
+    raise exception 'This profile already has its own login' using errcode='23505';
+  end if;
+  update private.family_invites
+  set revoked_at=now()
+  where profile_id=p_profile_id and claimed_at is null and revoked_at is null;
+  v_token:=encode(extensions.gen_random_bytes(32),'hex');
+  insert into private.family_invites(household_id,profile_id,token_hash,created_by,expires_at)
+  values(v_profile.household_id,v_profile.id,
+    encode(extensions.digest(convert_to(v_token,'UTF8'),'sha256'),'hex'),auth.uid(),v_expires_at);
+  return jsonb_build_object('profile_id',v_profile.id,'display_name',v_profile.display_name,
+    'token',v_token,'expires_at',v_expires_at);
+end;
+$function$;
+revoke all on function private.create_family_profile_invite(uuid) from public,anon;
+grant execute on function private.create_family_profile_invite(uuid) to authenticated;
+
+create or replace function public.create_family_profile_invite(p_profile_id uuid)
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select private.create_family_profile_invite(p_profile_id);
+$function$;
+revoke all on function public.create_family_profile_invite(uuid) from public,anon;
+grant execute on function public.create_family_profile_invite(uuid) to authenticated;
+
+-- Remove the abandoned PIN-only identity path; all app access now requires a real login.
+drop function if exists public.set_my_family_pin(text);
+drop function if exists public.verify_my_family_pin(text);
+drop function if exists public.get_my_family_pin_state();
+drop function if exists private.set_my_family_pin(text);
+drop function if exists private.verify_my_family_pin(text);
+drop function if exists private.get_my_family_pin_state();
+drop table if exists private.family_profile_credentials;
