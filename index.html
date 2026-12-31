@@ -144,13 +144,14 @@
           <label class="full">ภาพบรรจุภัณฑ์ยา<input id="med-package-image" type="file" accept="image/jpeg,image/png,image/webp,image/heic"><small class="field-hint">ภาพจะเก็บเป็นส่วนตัวและเห็นได้เฉพาะคนที่มีสิทธิ์ดูประวัติของเจ้าของยา · ไม่เกิน 5 MB</small></label>
           <label class="full">วิธีรับประทานที่ยืนยันแล้ว<textarea id="med-directions" rows="2" placeholder="คัดตามฉลาก/ใบสั่งยา ห้ามเดา"></textarea></label>
           <label class="full">คำเตือนพิเศษ (ถ้ามี)<textarea id="med-warnings" rows="2"></textarea></label>
-          <label class="full">ตารางกินยาที่ได้รับการยืนยัน<textarea id="med-schedule" rows="3" placeholder="08:00 | 1 | เม็ด&#10;20:00 | 1 | เม็ด"></textarea><small class="field-hint">หนึ่งบรรทัดต่อหนึ่งเวลา: เวลา | จำนวน | หน่วย (ตามฉลากหรือใบสั่งยาเท่านั้น)</small></label>
+          <label class="full">ตารางกินยาที่ได้รับการยืนยัน<textarea id="med-schedule" rows="3" placeholder="ทุกวัน | 08:00 | 1 | เม็ด&#10;จ.,พ.,ส. | 20:00 | 1 | เม็ด"></textarea><small class="field-hint">หนึ่งบรรทัดต่อหนึ่งเวลา: วัน | เวลา | จำนวน | หน่วย · ใช้ ทุกวัน, จ.-ศ., ส.-อา. หรือเลือกวัน เช่น จ.,พ.,ส.</small></label>
           <label>จำนวนยาที่มีตอนนี้<input id="med-stock" type="number" min="0" step="0.001" placeholder="ยังไม่ทราบก็เว้นว่างได้"></label>
           <label>หน่วยนับ<input id="med-stock-unit" maxlength="30" placeholder="เช่น เม็ด, แคปซูล, ml"></label>
           <label>เตือนเมื่อเหลือต่ำกว่า<input id="med-low-stock" type="number" min="0" step="0.001" placeholder="ไม่บังคับ"></label>
           <label>วันหมดอายุ<input id="med-expiry" type="date"></label>
+          <label>รายละเอียดแหล่งที่มา<input id="med-source-note" maxlength="300" placeholder="เช่น ใบสั่งยา วันที่..."></label>
           <label>แหล่งที่มา<select id="med-source"><option value="prescription">ใบสั่งแพทย์</option><option value="pharmacist">ซื้อหลังปรึกษาเภสัชกร</option><option value="other">อื่น ๆ</option><option value="unknown">ยังไม่ทราบ</option></select></label>
-          <label>สถานะตรวจสอบ<select id="med-verified"><option value="pending">รอตรวจสอบ</option><option value="needs_review">ต้องตรวจทาน</option></select></label>
+          <label>สถานะตรวจสอบ<select id="med-verified"><option value="pending">รอตรวจสอบ</option><option value="needs_review">ต้องตรวจทาน</option><option value="verified">ตรวจสอบแล้ว</option></select></label>
           <button class="primary full" type="submit">บันทึกทะเบียนยา</button>
           <p id="medicine-message" class="message full" aria-live="polite"></p>
         </form>
