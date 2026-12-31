@@ -317,6 +317,9 @@ begin
   for update;
   if not found then raise exception 'Invitation is invalid or expired' using errcode = '22023'; end if;
   select * into v_profile from public.family_profiles where id = v_invite.profile_id for update;
+  if v_profile.household_id is distinct from v_invite.household_id then
+    raise exception 'Invitation profile does not match its household' using errcode = '23514';
+  end if;
   if v_profile.auth_user_id is not null then
     raise exception 'This profile has already been connected' using errcode = '23505';
   end if;
