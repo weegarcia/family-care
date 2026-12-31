@@ -14,6 +14,7 @@ let householdUsers = [];
 let profilePermissions = [];
 let inviteToken = new URLSearchParams(location.hash.slice(1)).get("invite") || localStorage.getItem("family-care-invite-token");
 let invitationProcessing = false;
+let passwordRecovery = new URLSearchParams(location.hash.slice(1)).get("type")==="recovery";
 if(inviteToken) localStorage.setItem("family-care-invite-token",inviteToken);
 
 const $ = (id) => document.getElementById(id);
@@ -29,9 +30,33 @@ function setAuthMode() {
   $("auth-heading").textContent = isSignup ? "สร้างบัญชีครอบครัว" : "เข้าสู่ระบบ";
   $("auth-submit").textContent = isSignup ? "สมัครสมาชิก" : "เข้าสู่ระบบ";
   $("toggle-auth").textContent = isSignup ? "มีบัญชีแล้ว? เข้าสู่ระบบ" : "ยังไม่มีบัญชี? สมัครสมาชิก";
+  $("forgot-password").classList.toggle("hidden",isSignup);
   $("password").autocomplete = isSignup ? "new-password" : "current-password";
 }
 $("toggle-auth").addEventListener("click",()=>{isSignup=!isSignup;setAuthMode();msg("auth-message","");});
+$("forgot-password").addEventListener("click",async()=>{
+  const email=$("email").value.trim();
+  if(!email){msg("auth-message","ใส่อีเมลก่อนนะ แล้วค่อยกดลืมรหัสผ่าน");return;}
+  $("forgot-password").disabled=true;
+  try{
+    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    if(error)throw error;
+    msg("auth-message","ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว ลองเปิดจากอุปกรณ์เดิมนะ",true);
+  }catch(err){msg("auth-message",err.message||"ส่งลิงก์ไม่สำเร็จ");}
+  finally{$("forgot-password").disabled=false;}
+});
+$("password-reset-form").addEventListener("submit",async(e)=>{
+  e.preventDefault();const password=$("new-password").value;
+  if(password.length<8){msg("password-reset-message","รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");return;}
+  const button=e.submitter||$("password-reset-form").querySelector("button[type=submit]");button.disabled=true;
+  try{
+    const {error}=await supabase.auth.updateUser({password});
+    if(error)throw error;
+    passwordRecovery=false;history.replaceState({},document.title,location.pathname+location.search);
+    e.target.reset();hide("password-reset-view");msg("auth-message","เปลี่ยนรหัสผ่านแล้ว",true);await boot();
+  }catch(err){msg("password-reset-message",err.message||"เปลี่ยนรหัสผ่านไม่สำเร็จ");}
+  finally{button.disabled=false;}
+});
 $("auth-form").addEventListener("submit",async(e)=>{
   e.preventDefault(); const email=$("email").value.trim(); const password=$("password").value;
   $("auth-submit").disabled=true; msg("auth-message","กำลังดำเนินการ…");
@@ -49,14 +74,16 @@ $("auth-form").addEventListener("submit",async(e)=>{
 });
 
 $("signout").addEventListener("click",async()=>{await supabase.auth.signOut();});
-supabase.auth.onAuthStateChange((_event,session)=>{
+supabase.auth.onAuthStateChange((event,session)=>{
   user=session?.user||null;
+  if(event==="PASSWORD_RECOVERY"){passwordRecovery=true;hide("auth-view");hide("app-view");hide("setup-view");show("password-reset-view");return;}
+  if(passwordRecovery)return;
   if(user && inviteToken) acceptInvitation();
   else if(user) boot();
   else renderSignedOut();
 });
 
-function renderSignedOut(){hide("app-view");hide("setup-view");show("auth-view");hide("signout");}
+function renderSignedOut(){hide("app-view");hide("setup-view");hide("password-reset-view");show("auth-view");hide("signout");}
 async function boot(){
   if(!user) return;
   if(user.is_anonymous){
@@ -336,7 +363,8 @@ function renderToday(){
 }
 supabase.auth.getSession().then(({data})=>{
   user=data.session?.user||null;
-  if(inviteToken)acceptInvitation();
+  if(passwordRecovery){hide("auth-view");hide("app-view");hide("setup-view");show("password-reset-view");}
+  else if(inviteToken)acceptInvitation();
   else if(user)boot();
   else renderSignedOut();
 });
