@@ -194,7 +194,10 @@ async function loadMembers(){
     supabase.from("household_members").select("user_id,role").eq("household_id",householdId).order("joined_at",{ascending:true}),
     supabase.from("family_profile_permissions").select("profile_id,member_user_id,can_view,can_manage").eq("household_id",householdId)
   ]);
-  if(profilesResult.error){$("home-members").innerHTML='<p class="empty">โหลดประวัติสมาชิกไม่สำเร็จ ลองใหม่อีกครั้งนะ</p>';return;}
+  if(profilesResult.error||usersResult.error||permissionsResult.error){
+    msg("profile-message","โหลดข้อมูลสมาชิกหรือสิทธิ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+    $("home-members").innerHTML='<p class="empty">โหลดข้อมูลไม่สำเร็จ</p>';return;
+  }
   members=profilesResult.data||[];
   householdUsers=(usersResult.data||[]).map(u=>({user_id:u.user_id,display_name:members.find(p=>p.auth_user_id===u.user_id)?.display_name||"สมาชิก"}));
   profilePermissions=permissionsResult.data||[];
@@ -295,7 +298,7 @@ function renderHome(){
   const pending=tasks.filter(t=>t.todayLog?.status!=="done").length;
   const parts=[];
   parts.push('<div class="list-item"><div><strong>งานดูแลวันนี้</strong><small>'+(pending?("ยังมีงานที่ต้องดูแล "+pending+" รายการ"):"ไม่มีงานค้างจากรายการที่บันทึกไว้")+'</small></div></div>');
-  parts.push('<div class="list-item"><div><strong>นัดโรงพยาบาล</strong><small>'+(appointments.length?("มีนัดที่กำลังจะถึง "+appointments.length+" รายการ"):"ยังไม่มีนัดที่กำลังจะถึง")+'</small></div></div>');
+  parts.push('<div class="list-item"><div><strong>นัดหมาย</strong><small>'+(appointments.length?("มีนัดที่กำลังจะถึง "+appointments.length+" รายการ"):"ยังไม่มีนัดที่กำลังจะถึง")+'</small></div></div>');
   $("home-highlights").innerHTML=parts.join("");
 }
 document.querySelectorAll("[data-open-tab]").forEach(btn=>btn.addEventListener("click",()=>{
@@ -336,7 +339,7 @@ $("task-form").addEventListener("submit",async(e)=>{
 async function loadAppointments(){
   const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").order("appointment_at",{ascending:true});
   if(error){msg("appointment-message",error.message);return;} appointments=data||[];
-  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"นัดโรงพยาบาล")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${dateTime(a.appointment_at)} · ${esc(a.department||"ไม่ระบุแผนก")}${a.details?" · "+esc(a.details):""}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
+  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"นัดหมาย")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${dateTime(a.appointment_at)} · ${esc(a.department||"ไม่ระบุแผนก")}${a.details?" · "+esc(a.details):""}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
   $("appointment-list").innerHTML=html;$("upcoming-appointments").innerHTML=html;
 }
 $("appointment-form").addEventListener("submit",async(e)=>{
