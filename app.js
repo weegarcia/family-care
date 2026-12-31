@@ -11,6 +11,8 @@ let tasks = [];
 let appointments = [];
 let members = [];
 let canManageHousehold = false;
+let familyPinUnlocked = false;
+let familyPinState = null;
 let inviteToken = new URLSearchParams(location.search).get("invite");
 
 const $ = (id) => document.getElementById(id);
@@ -52,6 +54,19 @@ async function boot(){
   if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
   if(!data){hide("app-view");show("setup-view");return;}
   householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
+  if(user.is_anonymous && !familyPinUnlocked){
+    const pinResult=await supabase.rpc("get_my_family_pin_state");
+    if(pinResult.error || !pinResult.data?.has_profile){hide("app-view");show("invite-view");msg("invite-message-status","ยังไม่พบโปรไฟล์ที่ผูกกับบัญชีนี้ กรุณาเปิดลิงก์คำเชิญอีกครั้ง");return;}
+    familyPinState=pinResult.data;
+    hide("app-view");hide("auth-view");hide("invite-view");hide("setup-view");show("pin-view");hide("signout");
+    $("pin-profile-name").textContent=familyPinState.display_name;
+    const avatarMap={heart:"♡",flower:"🌷",sun:"☀️",star:"⭐",cat:"🐱",dog:"🐶",person:"☺"};
+    $("pin-profile-avatar").textContent=avatarMap[familyPinState.avatar_key]||"☺";
+    $("pin-heading").textContent=familyPinState.has_pin?"ใส่ PIN เพื่อเข้าใช้งาน":"ตั้ง PIN 6 หลัก";
+    $("pin-confirm-wrap").classList.toggle("hidden",familyPinState.has_pin);
+    $("pin-submit").textContent=familyPinState.has_pin?"เข้าใช้งาน":"ตั้ง PIN";
+    return;
+  }
   canManageHousehold=data.role==="owner";
   $("invite-panel").classList.toggle("hidden",!canManageHousehold);
   $("household-title").textContent=householdName;
@@ -152,7 +167,7 @@ async function acceptInvitation(){
   }catch(err){msg("invite-message-status",err.message||"รับคำเชิญไม่สำเร็จ");}
 }
 
-async function refreshAll(){await Promise.all([loadTasks(),loadAppointments(),loadMedicines(),loadMembers()]); renderToday();}
+$("pin-form").addEventListener("submit",async(e)=>{\n  e.preventDefault(); const pin=$("family-pin").value;\n  if(!/^[0-9]{6}$/.test(pin)){msg("pin-message","ใส่ตัวเลข 6 หลักนะ");return;}\n  $("pin-submit").disabled=true; msg("pin-message",familyPinState?.has_pin?"กำลังตรวจสอบ…":"กำลังตั้ง PIN…");\n  try{\n    if(familyPinState?.has_pin){const {data,error}=await supabase.rpc("verify_my_family_pin",{p_pin:pin});if(error)throw error;if(!data?.ok){msg("pin-message",data?.locked_until?"ลองใหม่ได้อีกครั้งใน 15 นาที":`PIN ไม่ถูกต้อง เหลือโอกาสประมาณ ${data?.remaining_attempts??0} ครั้ง`);return;}}\n    else{if(pin!==$("family-pin-confirm").value){msg("pin-message","PIN ทั้งสองช่องยังไม่ตรงกัน");return;}const {error}=await supabase.rpc("set_my_family_pin",{p_pin:pin});if(error)throw error;familyPinState.has_pin=true;}\n    familyPinUnlocked=true; $("pin-form").reset(); hide("pin-view"); show("signout"); await boot();\n  }catch(err){msg("pin-message",err.message||"ทำรายการไม่สำเร็จ");}\n  finally{$("pin-submit").disabled=false;}\n});\n\nasync function refreshAll(){await Promise.all([loadTasks(),loadAppointments(),loadMedicines(),loadMembers()]); renderToday();}
 
 async function loadMembers(){
   const {data,error}=await supabase.from("family_profiles").select("id,display_name,avatar_key,auth_user_id,created_at").eq("household_id",householdId).order("created_at",{ascending:true});
