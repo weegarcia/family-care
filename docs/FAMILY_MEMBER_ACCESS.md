@@ -12,7 +12,7 @@
 - No shared accounts, anonymous sign-in, or PIN-only authentication.
 
 ## Database implementation
-Migration: `20261231100000_family_login_profiles_and_permissions.sql`
+Migrations: `20261231061501_family_login_profiles_permissions_audit.sql`, `20261231061533_permanent_auth_restrictive_rls.sql`, `20261231061550_permanent_auth_rls_claim_guard.sql`, and `20261231061756_explicit_profile_permissions.sql`.
 
 - `family_profiles`: household people, optionally linked to `auth.users`.
 - `family_profile_permissions`: per-profile, per-user view/manage permissions.
