@@ -1,87 +1,85 @@
-# Family Care — Database Baseline and Data Plan
+# Family Care — Live Database and Data Plan
 
 Last reviewed: 2026-12-31  
-Supabase project: `ytwaaghayvitoaxurkmu` (Singapore)  
-This is a read-only baseline and planning document. It does not apply schema changes.
+Supabase project: `ytwaaghayvitoaxurkmu` (Singapore, existing project; no paid branch created).
 
-## Current database
+## Applied migrations
 
-PostgreSQL 17. Three migrations are currently recorded:
+The live project records these migrations:
 
 1. `family_care_core_schema`
 2. `secure_household_onboarding`
 3. `consolidate_membership_insert_policy`
+4. `secure_create_household_rpc`
+5. `family_member_profiles_and_invites`
+6. `expose_secure_family_invite_rpcs`
+7. `family_profile_pin_unlock` (superseded by the final login model)
+8. `family_profile_pin_state` (superseded by the final login model)
+9. `family_login_profiles_permissions_audit`
+10. `permanent_auth_restrictive_rls`
+11. `permanent_auth_rls_claim_guard`
+12. `explicit_profile_permissions`
 
-The following eight public tables were confirmed in the live project. All currently have RLS enabled.
+The obsolete PIN credential table and PIN RPCs were removed by the final access migration. The private invite table remains and is accessible only through secure RPCs.
+
+## Current public tables
 
 | Table | Purpose |
 |---|---|
 | `households` | Household identity and creator |
-| `household_members` | Membership and role |
-| `care_tasks` | Care routine/task definitions |
-| `care_task_logs` | Dated care task records |
-| `appointments` | Hospital appointments |
-| `appointment_preparations` | Appointment preparation items |
-| `medications` | Medication reference information |
-| `medication_logs` | Medication event records |
+| `household_members` | App accounts in a household |
+| `family_profiles` | People represented in the household; Auth link is optional |
+| `family_profile_permissions` | Per-profile view/manage rights for each app account |
+| `care_tasks` | Care task definitions, scoped to a subject profile |
+| `care_task_logs` | Dated task events; subject inherited from task |
+| `appointments` | Appointments, scoped to a subject profile |
+| `appointment_preparations` | Preparation rows; subject inherited from appointment |
+| `medications` | Medication reference information, scoped to a subject profile |
+| `medication_logs` | Medication events; subject inherited from medication |
+| `family_care_audit` | Actor, subject, action, timestamps, and before/after snapshots |
 
-At the time of review, all eight tables contained zero rows. No Storage buckets were present in the live `storage.buckets` listing.
+Private schema:
+- `private.family_invites`: hashed one-time invitation tokens; RLS enabled; no direct API table access.
+- `private.family_profile_credentials`: removed; PIN-only login is no longer used.
 
-## Existing relationships and integrity gap
+## Subject and actor model
 
-Current child-to-parent foreign keys include:
+- `subject_profile_id` identifies whose care information a row belongs to.
+- `created_by` / `recorded_by` / `updated_by` identify the signed-in account performing the action.
+- The database overwrites creator/recorder IDs from the authenticated session.
+- Child log/preparation rows inherit the subject from the parent record.
+- Composite household-aware foreign keys prevent cross-household or mismatched parent/subject links.
+- The audit table captures insert/update/delete actor and snapshots.
 
-- `care_task_logs.task_id → care_tasks.id`
-- `medication_logs.medication_id → medications.id`
-- `appointment_preparations.appointment_id → appointments.id`
+Legacy rows with no subject are not assigned by guesswork. They remain unassigned until explicitly reviewed.
 
-The child rows also carry `household_id`, but the existing foreign keys do not by themselves prove that the referenced parent belongs to that same household. Before real data is entered, design and test composite foreign keys (for example, unique parent keys on `(household_id, id)` and matching composite child references) or an equivalent database-enforced constraint. Do not rely on client filters alone.
+## Current data counts
 
-## Existing membership model
+- Households: 1
+- Household app accounts: 1
+- Family profiles: 1
+- Profile permission rows: 1
+- Care tasks, task logs, appointments, medications, medication logs, audit rows: 0
 
-Current roles are constrained to `owner`, `caregiver`, and `viewer`. Membership has a unique `(household_id, user_id)` pair. The role model exists, but current policies permit all household members to manage several care tables. Define and test role-specific permissions before relying on the role labels as security boundaries.
+No real care or medication information has been entered.
 
 ## Planned shared-family data
 
-Add only after the schema and RLS design are reviewed:
+Still not implemented: family notes/messages, general household chores, shared calendar/events, recipient-only replies, per-member notifications/read states. These should reuse the same household/account model and enforce permissions in RLS. Do not duplicate appointment records already stored in `appointments`.
 
-- **family_messages** — household, sender, message body, timestamps.
-- **family_message_recipients** — one row per recipient, including reply permission and per-member read/notification state where appropriate.
-- **family_message_replies** — message, author, body, timestamps; database must verify the author is an allowed recipient (and sender visibility rules).
-- **family_notes** — household, author, text, pinned state, timestamps.
-- **family_tasks** — household, creator, assignee, title/category, due date/time, details, status, timestamps.
-- **family_task_events** (or equivalent audit log) — actor, task, previous/new state, timestamp.
-- **family_events** — household events and related members. Hospital appointments remain in `appointments` and are surfaced through a unified read model, not copied.
-- **member_notifications** — household, recipient member, source type/id, read state, timestamps. Each member's unread state must be independent.
-- **household_invites** — secure, expiring, single-use or otherwise replay-safe invitation token hash, intended household, inviter, expiry, and accepted state. Never store raw invite secrets.
+## Planned medication inventory
 
-Names and exact columns are proposals, not approved migrations.
+Not implemented:
+- medication batches with expiry and received quantity;
+- stock movement ledger with actor, timestamp, reason, and idempotency key;
+- refill lead-time settings;
+- verified medication alternatives.
 
-## Planned medication inventory data
+Do not deduct stock merely because a reminder appears. Only a confirmed actual dose/dispensing event may create a stock movement. Expired batches are excluded from usable stock.
 
-Design a normalized ledger instead of storing only a mutable remaining quantity:
+## Migration rules
 
-- **medication_batches** — medication, household, lot/batch reference, received date, expiry date, source, quantity received, unit.
-- **medication_stock_movements** — batch, medication, household, movement type, quantity delta, actor, timestamp, reason, and idempotency key.
-- **medication refill settings** — lead time and optional reserve quantity, with clear scope.
-- **medication_alternatives** — original and proposed alternative, generic name, strength/form, route where relevant, conditions/restrictions, evidence source, verifier, verification/review dates, and status.
-
-Use a consistent unit per medication/batch and prevent invalid unit mixing. Expired batches must be excluded from usable stock. Stock is deducted only for a confirmed actual dose or explicitly confirmed dispensing event—not merely because a reminder fired. Idempotency must prevent duplicate deductions on retries.
-
-## Calculation rules
-
-- Estimate days remaining only when quantity and verified expected daily consumption are available.
-- Expected run-out date is an estimate, not a guarantee.
-- PRN or irregular use must not show a falsely precise date; show that it cannot be reliably predicted, or a clearly labelled estimate from sufficient recorded history.
-- Separate actual quantity from calculated estimates.
-- Refill date = estimated run-out date minus configured lead time, adjusted for reserve rules if defined.
-- Expired stock is not usable stock.
-- Alternative medicines are informational only when verified and current. No automatic substitution.
-
-## Migration and test requirements
-
-- Use additive, reversible migrations where practical.
-- Add constraints and indexes based on actual access patterns.
-- Verify RLS after every schema change.
-- Test cross-household references, role boundaries, invitation replay/expiry, recipient-only replies, per-member notification reads, and duplicate stock movement prevention.
-- Do not seed real family medical data into development fixtures.
+- Use additive migrations and keep the SQL file committed with the code.
+- Never assign old care records to a person by inference.
+- Recheck RLS, foreign keys, and Security Advisor after each access-control change.
+- No paid Supabase branches or extra services without explicit approval.
