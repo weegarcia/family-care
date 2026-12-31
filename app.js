@@ -177,7 +177,7 @@ async function acceptInvitation(){
     const {error}=await supabase.rpc("claim_family_invite",{p_token:inviteToken});
     if(error) throw error;
     inviteToken=null;
-    localStorage.removeItem("family-care-invite-token");
+    clearStoredInvite();
     history.replaceState({},document.title,location.pathname+location.search);
     msg("auth-message","เข้าร่วมบ้านเรียบร้อยแล้ว",true);
     user=data.session.user;
