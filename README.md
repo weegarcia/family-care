@@ -33,3 +33,5 @@ If a Pages deployment stays queued, cancel that run from **Actions**, then push 
 - [Security baseline](docs/SECURITY.md)
 - [Verification and test plan](docs/TESTING.md)
 - [Master project brief](docs/MASTER_PROJECT_BRIEF.md)
+- [Family access model](docs/FAMILY_MEMBER_ACCESS.md)
+- [Family access release test plan](docs/FAMILY_ACCESS_TEST_PLAN.md)
