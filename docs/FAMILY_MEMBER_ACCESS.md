@@ -3,8 +3,8 @@
 Migrations:
 - `20261231050952_family_member_profiles_and_invites`: household profiles and one-time invitation tokens.
 - `20261231051001_expose_secure_family_invite_rpcs`: public invoker wrappers; token handling remains in the private schema.
-- `20261231060000_family_profile_pin_unlock`: private bcrypt PIN credentials and failed-attempt lockout.
-- `20261231060100_family_profile_pin_state`: own-profile PIN setup state.
+- `20261231051615_family_profile_pin_unlock`: private bcrypt PIN credentials and failed-attempt lockout.
+- `20261231051620_family_profile_pin_state`: own-profile PIN setup state.
 
 ## Implemented foundation
 - Profiles store a display name and avatar separately from authentication identity.
