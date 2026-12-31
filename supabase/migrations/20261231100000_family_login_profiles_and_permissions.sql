@@ -341,7 +341,7 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
-declare v_household_id uuid; v_user_id uuid := auth.uid();
+declare v_household_id uuid; v_user_id uuid := auth.uid(); v_profile_id uuid;
 begin
   if not private.is_real_family_user() then
     raise exception 'Authentication required' using errcode = '42501';
@@ -354,7 +354,11 @@ begin
   insert into public.household_members(household_id,user_id,role)
   values(v_household_id,v_user_id,'owner');
   insert into public.family_profiles(household_id,auth_user_id,display_name,avatar_key,created_by)
-  values(v_household_id,v_user_id,'สมาชิก','heart',v_user_id);
+  values(v_household_id,v_user_id,'สมาชิก','heart',v_user_id)
+  returning id into v_profile_id;
+  insert into public.family_profile_permissions
+    (household_id,profile_id,member_user_id,can_view,can_manage,created_by)
+  values(v_household_id,v_profile_id,v_user_id,true,true,v_user_id);
   return v_household_id;
 end;
 $function$;
