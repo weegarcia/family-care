@@ -562,7 +562,23 @@ async function loadFamilyMessages(){
   const unread=recipients.filter(r=>r.recipient_user_id===user.id&&!r.read_at);
   const badge=$("postit-unread-badge");
   if(badge){badge.textContent=String(unread.length);badge.classList.toggle("hidden",unread.length===0);}
-  target.innerHTML=familyMessages.map(m=>familyMessagePostitHtml(m,recipients.filter(r=>r.message_id===m.id),replies.filter(r=>r.message_id===m.id))).join("");
+  const groups={fresh:[],waiting:[],done:[]};
+  for(const message of familyMessages){
+    const rows=recipients.filter(r=>r.message_id===message.id);
+    const mine=rows.find(r=>r.recipient_user_id===user.id);
+    if(mine){
+      if(mine.replied_at)groups.done.push(message);
+      else if(mine.read_at)groups.waiting.push(message);
+      else groups.fresh.push(message);
+    }else if(message.sender_user_id===user.id){
+      if(rows.length&&rows.every(r=>r.replied_at))groups.done.push(message);
+      else groups.waiting.push(message);
+    }else groups.waiting.push(message);
+  }
+  const draw=(items,empty)=>items.length?items.map(m=>familyMessagePostitHtml(m,recipients.filter(r=>r.message_id===m.id),replies.filter(r=>r.message_id===m.id))).join(""):'<p class="empty">'+empty+'</p>';
+  target.innerHTML='<section class="postit-group"><h3>ข้อความใหม่ · '+groups.fresh.length+'</h3><div class="postit-group-grid">'+draw(groups.fresh,"ไม่มีข้อความใหม่ ♡")+'</div></section>'+
+    '<section class="postit-group"><h3>อ่านแล้ว / รอคำตอบ · '+groups.waiting.length+'</h3><div class="postit-group-grid">'+draw(groups.waiting,"ไม่มีเรื่องที่รอคำตอบ")+'</div></section>'+
+    '<details class="postit-group postit-archive"><summary class="fold-summary">ตอบแล้ว / จบแล้ว · '+groups.done.length+'</summary><div class="postit-group-grid">'+draw(groups.done,"ยังไม่มีรายการที่จบแล้ว")+'</div></details>';
 }
 $("family-message-form").addEventListener("submit",async e=>{
   e.preventDefault();
