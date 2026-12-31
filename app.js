@@ -54,11 +54,49 @@ async function boot(){
   await refreshAll();
 }
 $("household-form").addEventListener("submit",async(e)=>{
-  e.preventDefault(); const name=$("household-name").value.trim(); if(!name)return;
-  msg("setup-message","กำลังสร้างพื้นที่…");
-  const {data,error}=await supabase.rpc("create_household",{p_name:name});
-  if(error){msg("setup-message",error.message);return;}
-  householdId=data; householdName=name; await boot();
+  e.preventDefault();
+  const name=$("household-name").value.trim();
+  if(!name){msg("setup-message","ใส่ชื่อครอบครัวก่อนนะ");return;}
+  if([...name].length>100){msg("setup-message","ชื่อครอบครัวยาวได้ไม่เกิน 100 ตัวอักษร");return;}
+
+  const submit=e.submitter || $("household-form").querySelector('button[type="submit"]');
+  if(submit) submit.disabled=true;
+  msg("setup-message","กำลังตรวจสอบบัญชีและสร้างพื้นที่…");
+  try {
+    let {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+    if(sessionError) throw sessionError;
+    let session=sessionData.session;
+    if(!session){
+      msg("setup-message","เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้งก่อนสร้างพื้นที่");
+      return;
+    }
+    if(session.expires_at && session.expires_at*1000<Date.now()+60000){
+      const refreshed=await supabase.auth.refreshSession();
+      if(refreshed.error) throw refreshed.error;
+      session=refreshed.data.session;
+    }
+    if(!session){
+      msg("setup-message","เข้าสู่ระบบอีกครั้งก่อนนะ แล้วค่อยสร้างพื้นที่ครอบครัว");
+      return;
+    }
+    const verified=await supabase.auth.getUser();
+    if(verified.error) throw verified.error;
+    if(!verified.data.user || verified.data.user.id!==session.user.id){
+      msg("setup-message","ยืนยันบัญชีไม่สำเร็จ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่");
+      return;
+    }
+    user=verified.data.user;
+    const {data,error}=await supabase.rpc("create_household",{p_name:name});
+    if(error) throw error;
+    householdId=data;
+    householdName=name;
+    $("household-name").value="";
+    await boot();
+  } catch(err) {
+    msg("setup-message","สร้างพื้นที่ไม่สำเร็จ: "+(err.message||"กรุณาลองเข้าสู่ระบบใหม่"));
+  } finally {
+    if(submit) submit.disabled=false;
+  }
 });
 
 document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>{
