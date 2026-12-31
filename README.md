@@ -18,7 +18,7 @@ Responsive web app MVP for a family care workspace.
 5. In Supabase **Authentication → URL Configuration**, set the Site URL to that exact address and add it to Redirect URLs.
 6. Keep email confirmation enabled for real family accounts. Register with an email address and confirm it before signing in.
 
-If a Pages deployment stays queued, cancel that run from **Actions**, then push a new commit to `main) to trigger a fresh deployment. Check the new run before treating the site as published.
+If a Pages deployment stays queued, cancel that run from **Actions**, then push a new commit to `main` to trigger a fresh deployment. Check the new run before treating the site as published.
 
 ## Safety and known gaps
 - Medication instructions must be copied from a current label/prescription or confirmed with a clinician/pharmacist. This app does not infer dosage or timing and is not medical advice.
@@ -26,3 +26,10 @@ If a Pages deployment stays queued, cancel that run from **Actions**, then push 
 - Appointment-specific preparation checklist UI is not implemented yet, although its database tables exist.
 - Medication package photo upload and on-device OCR are not implemented yet.
 - Do not enter sensitive real-world care information until family access and the remaining safety checks have been tested.
+
+## Project documentation
+- [Architecture baseline](docs/ARCHITECTURE.md)
+- [Database baseline and data plan](docs/DATABASE.md)
+- [Security baseline](docs/SECURITY.md)
+- [Verification and test plan](docs/TESTING.md)
+- [Master project brief](docs/MASTER_PROJECT_BRIEF.md)
