@@ -13,7 +13,7 @@ let members = [];
 let canManageHousehold = false;
 let familyPinUnlocked = false;
 let familyPinState = null;
-let inviteToken = new URLSearchParams(location.search).get("invite");
+let inviteToken = new URLSearchParams(location.hash.slice(1)).get("invite");
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => $(id).classList.remove("hidden");
@@ -135,7 +135,7 @@ $("invite-form").addEventListener("submit",async(e)=>{
   try{
     const {data,error}=await supabase.rpc("create_family_invite",{p_household_id:householdId,p_display_name:name,p_avatar_key:avatar});
     if(error) throw error;
-    const url=new URL(location.href); url.searchParams.set("invite",data.token);
+    const url=new URL(location.href); url.hash="invite="+encodeURIComponent(data.token);
     $("invite-url").value=url.toString(); show("invite-result");
     $("invite-name").value="";
     msg("invite-message","สร้างลิงก์แล้ว · ใช้ได้ 7 วันและรับได้ครั้งเดียว",true);
@@ -161,7 +161,7 @@ async function acceptInvitation(){
     const {error}=await supabase.rpc("claim_family_invite",{p_token:inviteToken});
     if(error) throw error;
     inviteToken=null;
-    history.replaceState({},document.title,location.pathname);
+    history.replaceState({},document.title,location.pathname+location.search);
     msg("invite-message-status","เข้าร่วมบ้านเรียบร้อยแล้ว",true);
     await boot();
   }catch(err){msg("invite-message-status",err.message||"รับคำเชิญไม่สำเร็จ");}
