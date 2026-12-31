@@ -204,7 +204,7 @@ async function loadMembers(){
   members=profilesResult.data||[];
   householdUsers=(usersResult.data||[]).map(u=>({user_id:u.user_id,display_name:members.find(p=>p.auth_user_id===u.user_id)?.display_name||"สมาชิก"}));
   profilePermissions=permissionsResult.data||[];
-  members=members.map(p=>({...p,canView:p.auth_user_id===user.id||profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_view),canManage:p.auth_user_id===user.id||profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_manage)}));
+  members=members.map(p=>({...p,canView:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_view),canManage:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_manage)}));
   $("member-total").textContent=members.length;
   const avatars={heart:"♡",flower:"🌷",sun:"☀️",star:"⭐",cat:"🐱",dog:"🐶",person:"☺"};
   $("home-members").innerHTML=members.length?members.map(m=>'<div class="member-row"><span class="member-avatar" aria-hidden="true">'+(avatars[m.avatar_key]||"☺")+'</span><span><strong>'+esc(m.display_name)+'</strong></span></div>').join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
@@ -237,10 +237,10 @@ async function loadMembers(){
 }
 function profilePermissionHtml(profile){
   const perms=profilePermissions.filter(p=>p.profile_id===profile.id);
-  const allManage=householdUsers.length>0&&householdUsers.every(u=>profile.auth_user_id===u.user_id||perms.some(x=>x.member_user_id===u.user_id&&x.can_manage));
+  const allManage=householdUsers.length>0&&householdUsers.every(u=>perms.some(x=>x.member_user_id===u.user_id&&x.can_manage));
   const controls=profile.canManage?'<details class="permission-settings"><summary>ตั้งค่าสิทธิ์</summary><label class="permission-all"><input type="checkbox" data-all-manage '+(allManage?'checked':'')+'> ทุกคนในบ้านจัดการข้อมูลได้</label><div class="permission-list">'+householdUsers.map(u=>{
-    const p=perms.find(x=>x.member_user_id===u.user_id);const isProfileUser=profile.auth_user_id===u.user_id;
-    return '<div class="permission-row"><strong>'+esc(u.display_name)+'</strong><label><input type="checkbox" data-view-user="'+u.user_id+'" '+(p?.can_view||isProfileUser?'checked':'')+(isProfileUser?' disabled':'')+'> ดูข้อมูล</label><label><input type="checkbox" data-manage-user="'+u.user_id+'" '+(p?.can_manage||isProfileUser?'checked':'')+(isProfileUser?' disabled':'')+'> จัดการ</label></div>';
+    const p=perms.find(x=>x.member_user_id===u.user_id);
+    return '<div class="permission-row"><strong>'+esc(u.display_name)+'</strong><label><input type="checkbox" data-view-user="'+u.user_id+'" '+(p?.can_view?'checked':'')+'> ดูข้อมูล</label><label><input type="checkbox" data-manage-user="'+u.user_id+'" '+(p?.can_manage?'checked':'')+'> จัดการ</label></div>';
   }).join("")+'</div><button type="button" class="mini-button" data-save-permissions="'+profile.id+'">บันทึกสิทธิ์</button></details>':'<small class="muted">สิทธิ์เข้าถึงตามที่ได้รับ</small>';
   const rename=profile.canManage?'<form class="profile-rename" data-rename-profile="'+profile.id+'"><input data-rename-value maxlength="80" value="'+esc(profile.display_name)+'" aria-label="ชื่อสมาชิก"><button type="submit" class="mini-button">เปลี่ยนชื่อ</button></form>':'';
   const invite=profile.canManage&&!profile.auth_user_id?'<div class="profile-invite"><button type="button" class="mini-button" data-create-invite="'+profile.id+'">สร้างลิงก์ให้สมาชิกเข้าใช้</button><div id="profile-invite-'+profile.id+'" class="hidden"><input id="profile-invite-url-'+profile.id+'" readonly aria-label="ลิงก์เชื่อมบัญชี"><button type="button" class="mini-button" data-copy-profile-invite="'+profile.id+'">คัดลอกลิงก์</button></div></div>':'';
