@@ -322,12 +322,13 @@ function renderHome(){
     '<div class="home-highlight-group"><h4>งานดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>';
 }
-document.querySelectorAll("[data-open-tab]").forEach(btn=>btn.addEventListener("click",()=>{
+document.addEventListener("click",event=>{
+  const btn=event.target.closest("[data-open-tab]");if(!btn)return;
   const target=btn.dataset.openTab;
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===target));
   document.querySelectorAll(".tab-panel").forEach(x=>x.classList.add("hidden"));
   show("tab-"+target);
-}));
+});
 function renderTaskFilters(){
   const profiles=members.filter(p=>p.canView||p.canManage);
   [{key:"today",id:"today-task-filters"},{key:"list",id:"task-task-filters"}].forEach(group=>{
