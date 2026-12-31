@@ -196,12 +196,12 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
-declare v_household_id uuid; v_manage_count integer;
+declare v_household_id uuid; v_manage_count integer; v_profile_user_id uuid;
 begin
   if not private.can_manage_family_profile(p_profile_id) then
     raise exception 'Not allowed to manage this profile' using errcode = '42501';
   end if;
-  select household_id into v_household_id
+  select household_id, auth_user_id into v_household_id, v_profile_user_id
   from public.family_profiles where id = p_profile_id;
   if not exists (
     select 1 from public.household_members
@@ -220,7 +220,7 @@ begin
     from public.family_profile_permissions
     where profile_id = p_profile_id and can_manage
       and member_user_id <> p_member_user_id;
-    if p_member_user_id = auth.uid() and v_manage_count = 0 then
+    if v_manage_count = 0 and v_profile_user_id is distinct from p_member_user_id then
       raise exception 'A profile must keep at least one person who can manage it' using errcode = '23514';
     end if;
     delete from public.family_profile_permissions
@@ -588,3 +588,166 @@ with check (private.can_manage_family_profile(id));
 -- Private implementation tables stay inaccessible through the Data API.
 alter table private.family_invites enable row level security;
 alter table private.family_profile_credentials enable row level security;
+
+
+-- Direct table writes to household onboarding must also reject anonymous Auth sessions.
+drop policy if exists "creator can create household" on public.households;
+create policy "verified accounts can create household"
+on public.households for insert to authenticated
+with check (private.is_real_family_user() and created_by = (select auth.uid()));
+
+drop policy if exists "authorized household member inserts" on public.household_members;
+create policy "verified accounts can join household"
+on public.household_members for insert to authenticated
+with check (
+  private.is_real_family_user()
+  and (
+    private.is_household_owner(household_id)
+    or (
+      user_id = (select auth.uid())
+      and role = 'owner'
+      and exists (
+        select 1 from public.households h
+        where h.id = household_members.household_id
+          and h.created_by = (select auth.uid())
+      )
+    )
+  )
+);
+
+-- Stamp the real actor and retain a protected history for care-record changes.
+alter table public.care_tasks add column if not exists updated_by uuid references auth.users(id) on delete set null;
+alter table public.care_tasks add column if not exists updated_at timestamptz not null default now();
+alter table public.care_task_logs add column if not exists updated_by uuid references auth.users(id) on delete set null;
+alter table public.care_task_logs add column if not exists updated_at timestamptz not null default now();
+alter table public.appointments add column if not exists updated_by uuid references auth.users(id) on delete set null;
+alter table public.appointments add column if not exists updated_at timestamptz not null default now();
+alter table public.appointment_preparations add column if not exists updated_by uuid references auth.users(id) on delete set null;
+alter table public.appointment_preparations add column if not exists updated_at timestamptz not null default now();
+alter table public.medications add column if not exists updated_by uuid references auth.users(id) on delete set null;
+alter table public.medication_logs add column if not exists updated_by uuid references auth.users(id) on delete set null;
+alter table public.medication_logs add column if not exists updated_at timestamptz not null default now();
+
+create table if not exists public.family_care_audit (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households(id) on delete cascade,
+  subject_profile_id uuid,
+  table_name text not null,
+  record_id uuid not null,
+  action text not null check (action in ('INSERT','UPDATE','DELETE')),
+  actor_user_id uuid references auth.users(id) on delete set null,
+  old_data jsonb,
+  new_data jsonb,
+  created_at timestamptz not null default now(),
+  foreign key (household_id, subject_profile_id)
+    references public.family_profiles(household_id,id)
+);
+create index if not exists family_care_audit_profile_idx
+  on public.family_care_audit(subject_profile_id,created_at desc);
+alter table public.family_care_audit enable row level security;
+revoke all on public.family_care_audit from public, anon, authenticated;
+grant select on public.family_care_audit to authenticated;
+create policy "authorized members can view care audit"
+on public.family_care_audit for select to authenticated
+using (
+  (subject_profile_id is not null and private.can_view_family_profile(subject_profile_id))
+  or (subject_profile_id is null and private.is_household_member(household_id))
+);
+
+create or replace function private.stamp_care_actor()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if tg_op = 'INSERT' then
+    if tg_argv[0] = 'created_by' then
+      new.created_by := auth.uid();
+    elsif tg_argv[0] = 'recorded_by' then
+      new.recorded_by := auth.uid();
+    end if;
+  end if;
+  new.updated_by := auth.uid();
+  new.updated_at := now();
+  return new;
+end;
+$function$;
+
+create or replace function private.audit_care_record()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_row jsonb; v_old jsonb; v_new jsonb;
+begin
+  if tg_op = 'DELETE' then
+    v_row := to_jsonb(old);
+    v_old := v_row;
+  elsif tg_op = 'UPDATE' then
+    v_row := to_jsonb(new);
+    v_old := to_jsonb(old);
+    v_new := to_jsonb(new);
+  else
+    v_row := to_jsonb(new);
+    v_new := to_jsonb(new);
+  end if;
+
+  insert into public.family_care_audit
+    (household_id,subject_profile_id,table_name,record_id,action,actor_user_id,old_data,new_data)
+  values (
+    (v_row->>'household_id')::uuid,
+    nullif(v_row->>'subject_profile_id','')::uuid,
+    tg_table_name,
+    (v_row->>'id')::uuid,
+    tg_op,
+    auth.uid(),
+    v_old,
+    v_new
+  );
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists care_tasks_stamp_actor on public.care_tasks;
+create trigger care_tasks_stamp_actor before insert or update on public.care_tasks
+for each row execute function private.stamp_care_actor('created_by');
+drop trigger if exists care_task_logs_stamp_actor on public.care_task_logs;
+create trigger care_task_logs_stamp_actor before insert or update on public.care_task_logs
+for each row execute function private.stamp_care_actor('recorded_by');
+drop trigger if exists appointments_stamp_actor on public.appointments;
+create trigger appointments_stamp_actor before insert or update on public.appointments
+for each row execute function private.stamp_care_actor('created_by');
+drop trigger if exists appointment_preparations_stamp_actor on public.appointment_preparations;
+create trigger appointment_preparations_stamp_actor before insert or update on public.appointment_preparations
+for each row execute function private.stamp_care_actor('created_by');
+drop trigger if exists medications_stamp_actor on public.medications;
+create trigger medications_stamp_actor before insert or update on public.medications
+for each row execute function private.stamp_care_actor('created_by');
+drop trigger if exists medication_logs_stamp_actor on public.medication_logs;
+create trigger medication_logs_stamp_actor before insert or update on public.medication_logs
+for each row execute function private.stamp_care_actor('recorded_by');
+
+drop trigger if exists care_tasks_audit on public.care_tasks;
+create trigger care_tasks_audit after insert or update or delete on public.care_tasks
+for each row execute function private.audit_care_record();
+drop trigger if exists care_task_logs_audit on public.care_task_logs;
+create trigger care_task_logs_audit after insert or update or delete on public.care_task_logs
+for each row execute function private.audit_care_record();
+drop trigger if exists appointments_audit on public.appointments;
+create trigger appointments_audit after insert or update or delete on public.appointments
+for each row execute function private.audit_care_record();
+drop trigger if exists appointment_preparations_audit on public.appointment_preparations;
+create trigger appointment_preparations_audit after insert or update or delete on public.appointment_preparations
+for each row execute function private.audit_care_record();
+drop trigger if exists medications_audit on public.medications;
+create trigger medications_audit after insert or update or delete on public.medications
+for each row execute function private.audit_care_record();
+drop trigger if exists medication_logs_audit on public.medication_logs;
+create trigger medication_logs_audit after insert or update or delete on public.medication_logs
+for each row execute function private.audit_care_record();
+
+revoke all on public.family_profile_permissions from public, anon, authenticated;
+grant select on public.family_profile_permissions to authenticated;
