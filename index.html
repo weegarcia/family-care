@@ -61,6 +61,7 @@
       <nav class="tabs" aria-label="เมนูหลัก">
         <button class="tab active" data-tab="home">หน้าครอบครัว</button>
         <button class="tab" data-tab="today">ดูแล</button>
+        <button class="tab" data-tab="household-chores">งานบ้าน</button>
         <button class="tab" data-tab="tasks">กิจวัตร</button>
         <button class="tab" data-tab="medicines">ข้อมูลยา</button>
         <button class="tab" data-tab="appointments">นัดหมาย</button>
@@ -73,6 +74,7 @@
           <article class="summary-card"><span>สมาชิกในบ้าน</span><strong id="member-total">—</strong></article>
           <article class="summary-card"><span>รายการที่ต้องทำวันนี้</span><strong id="home-task-total">0</strong></article>
           <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="home-appointment-total">0</strong></article>
+          <article class="summary-card"><span>งานบ้านที่ยังไม่เสร็จ</span><strong id="home-chores-total">0</strong></article>
         </div>
         <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY MEMBERS</p><h3>สมาชิกในบ้าน</h3></div></div><div id="home-members" class="member-list"><p class="empty">กำลังโหลดสมาชิก…</p></div></div>
 
@@ -89,6 +91,22 @@
         </div>
         <div class="panel"><h3>งานวันนี้</h3><div id="today-task-filters" class="task-filters" aria-label="กรองงานตามสมาชิก"></div><div id="today-tasks" class="stack-list"><p class="empty">ยังไม่มีงานที่บันทึกไว้</p></div></div>
         <div class="panel"><h3>นัดที่กำลังจะถึง</h3><div id="upcoming-appointments" class="stack-list"><p class="empty">ยังไม่มีนัด</p></div></div>
+      </section>
+
+      <section id="tab-household-chores" class="tab-panel hidden">
+        <div class="section-heading"><div><p class="eyebrow">OUR HOME</p><h2>งานบ้านของเรา</h2></div></div>
+        <p class="home-welcome">แบ่งงานเล็ก ๆ ในบ้าน แล้วช่วยกันทำให้เสร็จ ♡</p>
+        <form id="household-chore-form" class="panel form-grid">
+          <h3 class="full">เพิ่มงานบ้าน</h3>
+          <label>งานอะไร<input id="chore-title" maxlength="160" placeholder="เช่น ล้างจาน, เก็บห้องนั่งเล่น" required></label>
+          <label>มอบหมายให้<select id="chore-assignee"><option value="">ยังไม่ระบุคน</option></select></label>
+          <label>กำหนดวันและเวลา<input id="chore-due" type="datetime-local"></label>
+          <label class="full">รายละเอียดเพิ่มเติม<textarea id="chore-details" rows="2" maxlength="2000" placeholder="รายละเอียดที่ช่วยให้ทำงานได้ง่ายขึ้น (ถ้ามี)"></textarea></label>
+          <button class="primary full" type="submit">เพิ่มงานบ้าน</button>
+          <p id="chore-message" class="message full" aria-live="polite"></p>
+        </form>
+        <div class="panel"><div class="section-heading"><h3>งานที่ต้องทำ</h3><span id="chore-open-total" class="muted">0 รายการ</span></div><div id="household-chore-list" class="stack-list"><p class="empty">กำลังโหลดงานบ้าน…</p></div></div>
+        <div class="panel"><h3>ทำเสร็จแล้ว</h3><div id="household-chore-done" class="stack-list"><p class="empty">ยังไม่มีงานที่เสร็จแล้ว</p></div></div>
       </section>
 
       <section id="tab-tasks" class="tab-panel hidden">
