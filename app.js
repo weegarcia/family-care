@@ -376,7 +376,6 @@ function renderTaskLists(){
   const pending=visible.filter(task=>task.todayLog?.status!=="done");
   const done=visible.filter(task=>task.todayLog?.status==="done");
   $("task-list").innerHTML=pending.length?pending.map(taskHtml).join(""):'<p class="empty">วันนี้ไม่มีรายการที่ต้องทำแล้ว ♡</p>';
-  $("today-task-done-total").textContent=done.length+" รายการ";
   $("today-task-done").innerHTML=done.length?done.map(taskHtml).join(""):'<p class="empty">วันนี้ยังไม่มีรายการที่เสร็จแล้ว</p>';
   document.querySelectorAll("[data-done]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.done,"done")));
   document.querySelectorAll("[data-pending]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.pending,"pending")));
