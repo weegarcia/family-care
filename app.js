@@ -43,8 +43,8 @@ $("auth-form").addEventListener("submit",async(e)=>{
   finally{$("auth-submit").disabled=false;}
 });
 
-$("signout").addEventListener("click",async()=>{await supabase.auth.signOut();});
-supabase.auth.onAuthStateChange((_event,session)=>{user=session?.user||null; if(user && !inviteToken) boot(); else if(!user && !inviteToken) renderSignedOut();});
+$("signout").addEventListener("click",async()=>{familyPinUnlocked=false;await supabase.auth.signOut();});
+supabase.auth.onAuthStateChange((_event,session)=>{if(!session) familyPinUnlocked=false;user=session?.user||null; if(user && !inviteToken) boot(); else if(!user && !inviteToken) renderSignedOut();});
 
 function renderSignedOut(){hide("app-view");hide("setup-view");show("auth-view");hide("signout");}
 async function boot(){
