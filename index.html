@@ -61,19 +61,18 @@
       <nav class="tabs" aria-label="เมนูหลัก">
         <button class="tab active" data-tab="home">หน้าครอบครัว</button>
         <button class="tab" data-tab="family-messages">โพสต์อิท <span id="postit-unread-badge" class="tab-badge hidden">0</span></button>
-        <button class="tab" data-tab="today">ดูแล</button>
+        <button class="tab" data-tab="today">การดูแล</button>
         <button class="tab" data-tab="household-chores">ขอวานนิดนึงนะ</button>
-        <button class="tab" data-tab="tasks">กิจวัตร</button>
-        <button class="tab" data-tab="medicines">ข้อมูลยา</button>
         <button class="tab" data-tab="appointments">นัดหมาย</button>
+        <button class="tab" data-tab="medicines">ทะเบียนยา</button>
       </nav>
 
       <section id="tab-home" class="tab-panel">
-        <div class="section-heading"><div><p class="eyebrow">OUR FAMILY</p><h2>บ้านของเรา</h2></div><span id="home-date" class="muted"></span></div>
+        <div class="section-heading"><div><p class="eyebrow">OUR FAMILY</p><h2>บ้านของเรา</h2></div><div class="heading-actions"><span id="home-date" class="muted"></span><details class="quick-create"><summary class="add-button">+ สร้างข้อมูล</summary><div class="quick-create-menu"><button type="button" data-open-tab="family-messages" data-show-form="family-message-form">โพสต์อิท</button><button type="button" data-open-tab="today" data-show-form="task-form">กิจวัตร / ดูแล</button><button type="button" data-open-tab="household-chores" data-show-form="household-chore-form">ขอวานนิดนึงนะ</button><button type="button" data-open-tab="appointments" data-show-form="appointment-form">นัดหมาย</button><button type="button" data-open-tab="medicines" data-show-form="medicine-form">ทะเบียนยา</button></div></details></div></div>
         <p class="home-welcome">พื้นที่กลางของบ้าน ไว้ดูเรื่องสำคัญและช่วยกันดูแลกันในแต่ละวัน ♡</p>
         <div class="summary-grid">
-          <button class="summary-card summary-action" type="button" id="member-widget" aria-haspopup="dialog" aria-controls="profile-dialog"><span>สมาชิกในบ้าน</span><strong id="member-total">—</strong><small>แตะเพื่อดูรายชื่อ</small></button>
-          <article class="summary-card"><span>รายการที่ต้องทำวันนี้</span><strong id="home-task-total">0</strong></article>
+          <article class="summary-card member-summary"><span>สมาชิกในบ้าน</span><div id="member-preview" class="member-preview"><span class="muted">กำลังโหลด…</span></div></article>
+          <article class="summary-card"><span>งานที่ทำ / จำนวนงานที่ต้องทำ</span><strong id="home-task-progress">0 / 0</strong></article>
           <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="home-appointment-total">0</strong></article>
           <button class="summary-card summary-action" type="button" data-open-tab="household-chores"><span>รายการที่ขอวาน</span><strong id="home-chores-total">0</strong><small>แตะเพื่อดูรายการ</small></button>
         </div>
@@ -82,20 +81,26 @@
       </section>
 
       <section id="tab-today" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>รายการที่ต้องทำ</h2></div><span id="today-date" class="muted"></span></div>
-        <div class="summary-grid">
-          <article class="summary-card"><span>งานที่บันทึกไว้วันนี้</span><strong id="task-total">0</strong></article>
-          <article class="summary-card"><span>ทำเสร็จแล้ว</span><strong id="task-done">0</strong></article>
-          <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="appointment-total">0</strong></article>
-        </div>
-        <div class="panel"><h3>งานวันนี้</h3><div id="today-task-filters" class="task-filters" aria-label="กรองงานตามสมาชิก"></div><div id="today-tasks" class="stack-list"><p class="empty">ยังไม่มีงานที่บันทึกไว้</p></div><details class="task-done-details"><summary class="fold-summary">รายการที่ทำเสร็จแล้ว <span id="today-task-done-total" class="muted">0 รายการ</span></summary><div id="today-task-done" class="stack-list"><p class="empty">ยังไม่มีรายการที่เสร็จแล้ว</p></div></details></div>
+        <div class="section-heading"><div><p class="eyebrow">CARE & ROUTINE</p><h2>การดูแล</h2></div><div class="heading-actions"><span id="today-date" class="muted"></span><button type="button" class="add-button" data-toggle-form="task-form">+ เพิ่มกิจวัตร</button></div></div>
+        <div class="summary-grid"><article class="summary-card"><span>งานที่ทำ / จำนวนงานที่ต้องทำ</span><strong id="task-progress">0 / 0</strong></article></div>
+        <form id="task-form" class="panel form-grid hidden">
+          <h3 class="full">เพิ่มกิจวัตรหรือรายการดูแล</h3>
+          <label>ประวัติของใคร<select id="task-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
+          <label>ชื่องาน<input id="task-title" maxlength="160" placeholder="เช่น เตรียมอาหารเช้า" required></label>
+          <label>ประเภท<select id="task-category"><option value="meal">อาหาร</option><option value="medication">ยา</option><option value="hygiene">เช็ดตัว / สุขอนามัย</option><option value="bathroom">ช่วยเข้าห้องน้ำ</option><option value="shopping">ซื้อของ</option><option value="cooking">ทำอาหาร</option><option value="hospital_call">ติดต่อโรงพยาบาล</option><option value="other">อื่น ๆ</option></select></label>
+          <label>เวลาโดยประมาณ<input id="task-time" type="time"></label>
+          <label class="full">รายละเอียดเพิ่มเติม<textarea id="task-details" rows="2" placeholder="ใส่เฉพาะสิ่งที่ครอบครัวตกลงกัน"></textarea></label>
+          <fieldset class="full recurrence-field"><legend>ทำซ้ำ (ถ้าต้องการ)</legend><label>ความถี่<select id="task-repeat"><option value="none">ไม่ทำซ้ำ</option><option value="daily">ทุกวัน</option><option value="weekly">ทุกสัปดาห์ · เลือกวัน</option><option value="monthly">ทุกเดือน</option></select></label><div id="task-repeat-days" class="weekday-picker hidden"><label><input type="checkbox" value="0"> จ.</label><label><input type="checkbox" value="1"> อ.</label><label><input type="checkbox" value="2"> พ.</label><label><input type="checkbox" value="3"> พฤ.</label><label><input type="checkbox" value="4"> ศ.</label><label><input type="checkbox" value="5"> ส.</label><label><input type="checkbox" value="6"> อา.</label></div><label>ทำซ้ำถึงวันที่ (เว้นว่าง = ไม่กำหนด)<input id="task-repeat-until" type="date"></label></fieldset>
+          <button class="primary full" type="submit">บันทึกกิจวัตร</button><p id="task-message" class="message full" aria-live="polite"></p>
+        </form>
+        <div class="panel"><h3>รายการที่ต้องทำวันนี้</h3><div id="today-task-filters" class="task-filters" aria-label="กรองงานตามสมาชิก"></div><div id="task-list" class="stack-list"><p class="empty">ยังไม่มีรายการที่ต้องทำ</p></div><details class="task-done-details"><summary class="fold-summary">รายการที่ทำเสร็จแล้ว <span id="today-task-done-total" class="muted">0 รายการ</span></summary><div id="today-task-done" class="stack-list"><p class="empty">ยังไม่มีรายการที่เสร็จแล้ว</p></div></details></div>
         <div class="panel"><h3>นัดที่กำลังจะถึง</h3><div id="upcoming-appointments" class="stack-list"><p class="empty">ยังไม่มีนัด</p></div></div>
       </section>
 
       <section id="tab-household-chores" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">OUR HOME</p><h2>ขอวานนิดนึงนะ</h2></div></div>
+        <div class="section-heading"><div><p class="eyebrow">OUR HOME</p><h2>ขอวานนิดนึงนะ</h2></div><button type="button" class="add-button" data-toggle-form="household-chore-form">+ สร้างรายการ</button></div>
         <p class="home-welcome">มีเรื่องอะไรให้ช่วยทำหรือช่วยจัดการ ฝากไว้ตรงนี้ได้เลย ♡</p>
-        <form id="household-chore-form" class="panel form-grid">
+        <form id="household-chore-form" class="panel form-grid hidden">
           <h3 class="full">ฝากรายการที่อยากให้ช่วย</h3>
           <label>เรื่องอะไร<input id="chore-title" maxlength="160" placeholder="เช่น ซื้อของ, โทรติดต่อ, ช่วยจัดของ" required></label>
           <label>มอบหมายให้<select id="chore-assignee"><option value="">ยังไม่ระบุคน</option></select></label>
@@ -110,10 +115,10 @@
 
 
       <section id="tab-family-messages" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">LITTLE FAMILY NOTES</p><h2>บอร์ดโพสต์อิทของเรา 💌</h2></div></div>
+        <div class="section-heading"><div><p class="eyebrow">LITTLE FAMILY NOTES</p><h2>บอร์ดโพสต์อิทของเรา 💌</h2></div><button type="button" class="add-button" data-toggle-form="family-message-form">+ สร้างโพสต์อิท</button></div>
         <p class="home-welcome">ฝากข้อความถึงกันได้ ทุกคนอ่านได้ แต่ตอบกลับได้เฉพาะคนที่ถูกเลือกนะ ♡</p>
         <div class="push-setup panel"><div><strong>🔔 แจ้งเตือนโพสต์อิท</strong><small id="push-status">เปิดแจ้งเตือนบนอุปกรณ์นี้ เพื่อไม่พลาดข้อความใหม่</small></div><button id="enable-push" class="mini-button" type="button">เปิดแจ้งเตือน</button></div>
-        <form id="family-message-form" class="panel form-grid">
+        <form id="family-message-form" class="panel form-grid hidden">
           <h3 class="full">แปะโพสต์อิทใบใหม่</h3>
           <label>แบบไหน<select id="family-message-kind"><option value="message">ฝากข้อความ</option><option value="question">ฝากถาม / ขอคำตอบ</option><option value="note">โน้ตเตือนความจำ</option></select></label>
           <label>หัวข้อ<input id="family-message-title" maxlength="120" placeholder="เช่น แม่อย่าลืม..." required></label>
@@ -126,26 +131,10 @@
         <div class="section-heading"><h3>โพสต์อิทในบ้าน</h3><span class="muted">ข้อความใหม่อยู่ด้านบน</span></div>
         <div id="family-message-board" class="postit-board"><p class="empty">กำลังโหลดโพสต์อิท…</p></div>
       </section>
-      <section id="tab-tasks" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">CARE ROUTINE</p><h2>กิจวัตรและงานดูแล</h2></div></div>
-        <form id="task-form" class="panel form-grid">
-          <h3 class="full">เพิ่มงานดูแล</h3>
-          <label>ประวัติของใคร<select id="task-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
-          <label>ชื่องาน<input id="task-title" maxlength="160" placeholder="เช่น เตรียมอาหารเช้า" required></label>
-          <label>ประเภท<select id="task-category"><option value="meal">อาหาร</option><option value="medication">ยา</option><option value="hygiene">เช็ดตัว / สุขอนามัย</option><option value="bathroom">ช่วยเข้าห้องน้ำ</option><option value="shopping">ซื้อของ</option><option value="cooking">ทำอาหาร</option><option value="hospital_call">ติดต่อโรงพยาบาล</option><option value="other">อื่น ๆ</option></select></label>
-          <label>เวลาโดยประมาณ<input id="task-time" type="time"></label>
-          <label class="full">รายละเอียดเพิ่มเติม<textarea id="task-details" rows="2" placeholder="ใส่เฉพาะสิ่งที่ครอบครัวตกลงกัน"></textarea></label>
-          <fieldset class="full recurrence-field"><legend>ทำซ้ำ (ถ้าต้องการ)</legend><label>ความถี่<select id="task-repeat"><option value="none">ไม่ทำซ้ำ</option><option value="daily">ทุกวัน</option><option value="weekly">ทุกสัปดาห์ · เลือกวัน</option><option value="monthly">ทุกเดือน</option></select></label><div id="task-repeat-days" class="weekday-picker hidden"><label><input type="checkbox" value="0"> จ.</label><label><input type="checkbox" value="1"> อ.</label><label><input type="checkbox" value="2"> พ.</label><label><input type="checkbox" value="3"> พฤ.</label><label><input type="checkbox" value="4"> ศ.</label><label><input type="checkbox" value="5"> ส.</label><label><input type="checkbox" value="6"> อา.</label></div><label>ทำซ้ำถึงวันที่ (เว้นว่าง = ไม่กำหนด)<input id="task-repeat-until" type="date"></label></fieldset>
-          <button class="primary full" type="submit">เพิ่มงาน</button>
-          <p id="task-message" class="message full" aria-live="polite"></p>
-        </form>
-        <div class="panel"><h3>รายการงานที่ใช้อยู่</h3><div id="task-task-filters" class="task-filters" aria-label="กรองงานตามสมาชิก"></div><div id="task-list" class="stack-list"></div></div>
-      </section>
-
       <section id="tab-medicines" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">MEDICATION NOTES</p><h2>ข้อมูลยา</h2></div></div>
+        <div class="section-heading"><div><p class="eyebrow">MEDICATION RECORD</p><h2>ทะเบียนยา</h2></div><button type="button" class="add-button" data-toggle-form="medicine-form">+ เพิ่มทะเบียนยา</button></div>
         <p class="notice">บันทึกตามฉลาก ใบสั่งยา หรือข้อมูลที่ยืนยันกับแพทย์/เภสัชกรเท่านั้น แอปจะไม่คาดเดาขนาดหรือเวลาใช้ยา</p>
-        <form id="medicine-form" class="panel form-grid">
+        <form id="medicine-form" class="panel form-grid hidden">
           <h3 class="full">เพิ่มข้อมูลยา</h3>
           <label>ประวัติของใคร<select id="med-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>ชื่อยา (ภาษาไทย)<input id="med-thai" maxlength="160"></label>
@@ -154,17 +143,22 @@
           <label>ความแรงและรูปแบบยา<input id="med-strength" maxlength="160" placeholder="ตามฉลาก"></label>
           <label class="full">วิธีรับประทานที่ยืนยันแล้ว<textarea id="med-directions" rows="2" placeholder="คัดตามฉลาก/ใบสั่งยา ห้ามเดา"></textarea></label>
           <label class="full">คำเตือนพิเศษ (ถ้ามี)<textarea id="med-warnings" rows="2"></textarea></label>
+          <label class="full">ตารางกินยาที่ได้รับการยืนยัน<textarea id="med-schedule" rows="3" placeholder="08:00 | 1 | เม็ด&#10;20:00 | 1 | เม็ด"></textarea><small class="field-hint">หนึ่งบรรทัดต่อหนึ่งเวลา: เวลา | จำนวน | หน่วย (ตามฉลากหรือใบสั่งยาเท่านั้น)</small></label>
+          <label>จำนวนยาที่มีตอนนี้<input id="med-stock" type="number" min="0" step="0.001" placeholder="ยังไม่ทราบก็เว้นว่างได้"></label>
+          <label>หน่วยนับ<input id="med-stock-unit" maxlength="30" placeholder="เช่น เม็ด, แคปซูล, ml"></label>
+          <label>เตือนเมื่อเหลือต่ำกว่า<input id="med-low-stock" type="number" min="0" step="0.001" placeholder="ไม่บังคับ"></label>
+          <label>วันหมดอายุ<input id="med-expiry" type="date"></label>
           <label>แหล่งที่มา<select id="med-source"><option value="prescription">ใบสั่งแพทย์</option><option value="pharmacist">ซื้อหลังปรึกษาเภสัชกร</option><option value="other">อื่น ๆ</option><option value="unknown">ยังไม่ทราบ</option></select></label>
           <label>สถานะตรวจสอบ<select id="med-verified"><option value="pending">รอตรวจสอบ</option><option value="needs_review">ต้องตรวจทาน</option></select></label>
-          <button class="primary full" type="submit">บันทึกข้อมูลยา</button>
+          <button class="primary full" type="submit">บันทึกทะเบียนยา</button>
           <p id="medicine-message" class="message full" aria-live="polite"></p>
         </form>
-        <div class="panel"><h3>รายการยา</h3><div id="medicine-list" class="stack-list"></div></div>
+        <div class="panel"><h3>รายการยาในบ้าน</h3><div id="medicine-list" class="medicine-list"><p class="empty">กำลังโหลดทะเบียนยา…</p></div></div>
       </section>
 
       <section id="tab-appointments" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">APPOINTMENTS</p><h2>นัดหมาย</h2></div></div>
-        <form id="appointment-form" class="panel form-grid">
+        <div class="section-heading"><div><p class="eyebrow">APPOINTMENTS</p><h2>นัดหมาย</h2></div><button type="button" class="add-button" data-toggle-form="appointment-form">+ เพิ่มนัดหมาย</button></div>
+        <form id="appointment-form" class="panel form-grid hidden">
           <h3 class="full">เพิ่มนัดหมาย</h3>
           <label>ประวัติของใคร<select id="appt-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>ระบุธุระ<input id="appt-hospital" maxlength="160" placeholder="เช่น ติดต่อหน่วยงาน / พบแพทย์"></label>
