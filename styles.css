@@ -60,3 +60,5 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .profile-create-panel{padding:16px;margin:0 0 12px;box-shadow:none}
 .profile-create-panel .form-grid{grid-template-columns:1fr 1fr}
 @media(max-width:560px){.topbar-actions{gap:4px}.topbar-actions .quiet{font-size:12px;padding:8px 10px}.profile-dialog{padding:16px;border-radius:16px}.profile-dialog-head h2{font-size:19px}.profile-create-panel .form-grid{grid-template-columns:1fr}.profile-create-panel .form-grid>*{grid-column:1}}
+
+.home-highlight-group{margin:0 0 16px}.home-highlight-group:last-child{margin-bottom:0}.home-highlight-group h4{margin:0 0 7px;color:#66503e;font-size:14px}.home-highlight-group .list-item{padding:10px 0}.home-highlight-group .list-item>div{min-width:0}.home-highlight-group .list-item strong{overflow-wrap:anywhere}
