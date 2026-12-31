@@ -676,7 +676,6 @@ async function loadMedicines(){
   ]);
   if(medResult.error||logResult.error){msg("medicine-message","โหลดทะเบียนยาไม่สำเร็จ: "+(medResult.error||logResult.error).message);return;}
   medications=medResult.data||[];medicationLogs=logResult.data||[];
-  $("medicine-list").innerHTML=medications.length?medications.map(medicationCardHtml).join(""):'<p class="empty">ยังไม่มีทะเบียนยา เพิ่มยาของแต่ละคนแยกตามประวัติสุขภาพได้เลย</p>';
   medications=await Promise.all(medications.map(async m=>{
     if(!m.package_image_path)return m;
     const {data}=await supabase.storage.from("medication-packages").createSignedUrl(m.package_image_path,3600);
