@@ -210,8 +210,10 @@ begin
     raise exception 'The selected person is not an app member of this household' using errcode = '22023';
   end if;
 
-  if coalesce(p_can_manage,false) then p_can_view := true; end if;
-  if not coalesce(p_can_view,false) then p_can_manage := false; end if;
+  p_can_manage := coalesce(p_can_manage,false);
+  p_can_view := coalesce(p_can_view,false);
+  if p_can_manage then p_can_view := true; end if;
+  if not p_can_view then p_can_manage := false; end if;
 
   if not p_can_view then
     select count(*) into v_manage_count
