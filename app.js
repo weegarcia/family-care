@@ -419,7 +419,7 @@ $("task-form").addEventListener("submit",async(e)=>{
   if(repeat==="weekly"&&!weekdays.length){msg("task-message","เลือกวันที่ต้องการทำซ้ำก่อนนะ");return;}
   const payload={household_id:householdId,subject_profile_id:subject,title:$("task-title").value.trim(),category:$("task-category").value,scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,recurrence_rule:repeat==="none"?null:{frequency:repeat,weekdays},recurrence_until:$("task-repeat-until").value||null,created_by:user.id};
   const {error}=await supabase.from("care_tasks").insert(payload); if(error){msg("task-message",error.message);return;}
-  e.target.reset();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);await loadTasks();renderToday();
+  e.target.reset();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks();renderToday();
 });
 
 
@@ -474,7 +474,7 @@ $("household-chore-form").addEventListener("submit",async(e)=>{
     const {error}=await supabase.from("household_chores").insert(payload);
     if(error)throw error;
     e.target.reset();closeCreateForm("household-chore-form");
-    msg("chore-message","เพิ่มรายการแล้ว",true);
+    msg("chore-message","เพิ่มรายการแล้ว",true);msg("app-notice","เพิ่มรายการที่ขอวานแล้ว",true);
     await loadHouseholdChores();
   }catch(err){msg("chore-message",err.message||"เพิ่มงานไม่สำเร็จ");}
   finally{button.disabled=false;}
@@ -604,7 +604,7 @@ $("family-message-form").addEventListener("submit",async e=>{
     if(recipientError)throw recipientError;
     e.target.reset();closeCreateForm("family-message-form");
     const pushResult=await supabase.functions.invoke("family-push",{body:{mode:"message",message_id:message.id}});
-    msg("family-message-status",pushResult.error?"แปะโพสต์อิทแล้ว แต่การแจ้งเตือนยังไม่พร้อม 💛":"แปะโพสต์อิทแล้ว 💛",true);
+    msg("family-message-status",pushResult.error?"แปะโพสต์อิทแล้ว แต่การแจ้งเตือนยังไม่พร้อม 💛":"แปะโพสต์อิทแล้ว 💛",true);msg("app-notice","สร้างโพสต์อิทแล้ว",true);
     await loadFamilyMessages();
   }catch(err){msg("family-message-status",err.message||"ส่งโพสต์อิทไม่สำเร็จ");}
   finally{button.disabled=false;}
@@ -633,7 +633,7 @@ async function loadAppointments(){
 $("appointment-form").addEventListener("submit",async(e)=>{
   e.preventDefault();const subject=$("appt-profile").value;if(!subject){msg("appointment-message","เลือกประวัติสมาชิกก่อนนะ");return;}const payload={household_id:householdId,subject_profile_id:subject,hospital_name:$("appt-hospital").value.trim()||null,department:$("appt-department").value.trim()||null,appointment_at:new Date($("appt-date").value).toISOString(),details:$("appt-details").value.trim()||null,created_by:user.id};
   const {error}=await supabase.from("appointments").insert(payload);if(error){msg("appointment-message",error.message);return;}
-  e.target.reset();closeCreateForm("appointment-form");msg("appointment-message","บันทึกนัดแล้ว",true);await loadAppointments();renderToday();
+  e.target.reset();closeCreateForm("appointment-form");msg("appointment-message","บันทึกนัดแล้ว",true);msg("app-notice","บันทึกนัดหมายแล้ว",true);await loadAppointments();renderToday();
 });
 function parseMedicationSchedule(raw){
   const rows=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -715,7 +715,7 @@ $("medicine-form").addEventListener("submit",async(e)=>{
   if(!payload.thai_name&&!payload.english_name&&!payload.generic_name){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message","กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");return;}
   if(payload.verification_status==="verified"&&!payload.directions){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message","ถ้าจะยืนยันว่าตรวจสอบแล้ว กรุณาบันทึกวิธีใช้ที่ตรวจจากฉลากหรือผู้เชี่ยวชาญก่อน");return;}
   const {error}=await supabase.from("medications").insert(payload);if(error){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message",error.message);return;}
-  e.target.reset();closeCreateForm("medicine-form");msg("medicine-message","บันทึกทะเบียนยาแล้ว",true);await loadMedicines();
+  e.target.reset();closeCreateForm("medicine-form");msg("medicine-message","บันทึกทะเบียนยาแล้ว",true);msg("app-notice","บันทึกทะเบียนยาแล้ว",true);await loadMedicines();
 });
 document.addEventListener("submit",async event=>{
   const logForm=event.target.closest("[data-med-log]");
@@ -737,7 +737,7 @@ document.addEventListener("submit",async event=>{
     if((Array.isArray(med.schedule)?med.schedule:[]).some(s=>s.unit!==unit)){alert("หน่วยนับไม่ตรงกับตารางกินยา กรุณาตรวจสอบก่อน");return;}
     const {error}=await supabase.from("medications").update({stock_quantity:amount,stock_unit:unit,updated_by:user.id}).eq("id",med.id).eq("household_id",householdId);
     if(error){alert("ปรับจำนวนยาไม่สำเร็จ: "+error.message);return;}
-    await loadMedicines();
+    msg("app-notice","ปรับจำนวนยาคงเหลือแล้ว",true);await loadMedicines();
   }
 });
 function renderToday(){
