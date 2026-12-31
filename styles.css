@@ -31,3 +31,7 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .permission-row strong{font-size:13px;color:#504439}
 .permission-row label{display:flex;align-items:center;gap:5px;font-size:12px;color:#6f6256;white-space:nowrap}
 @media(max-width:480px){.permission-row{grid-template-columns:1fr auto auto;gap:7px}.profile-rename{align-items:stretch}.profile-rename button{white-space:nowrap}}
+
+.profile-invite{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
+.profile-invite>div{display:flex;gap:8px;align-items:center}
+.profile-invite input{min-width:0;min-height:38px;padding:8px 10px;font-size:11px}
