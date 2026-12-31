@@ -49,13 +49,27 @@
         <span id="user-email" class="user-chip"></span>
       </div>
       <nav class="tabs" aria-label="เมนูหลัก">
-        <button class="tab active" data-tab="today">วันนี้</button>
+        <button class="tab active" data-tab="home">หน้าครอบครัว</button>
+        <button class="tab" data-tab="today">ดูแลคุณตา</button>
         <button class="tab" data-tab="tasks">กิจวัตร</button>
         <button class="tab" data-tab="medicines">ข้อมูลยา</button>
         <button class="tab" data-tab="appointments">นัดโรงพยาบาล</button>
       </nav>
 
-      <section id="tab-today" class="tab-panel">
+      <section id="tab-home" class="tab-panel">
+        <div class="section-heading"><div><p class="eyebrow">OUR FAMILY</p><h2>บ้านของเรา</h2></div><span id="home-date" class="muted"></span></div>
+        <p class="home-welcome">พื้นที่กลางของบ้าน ไว้ดูเรื่องสำคัญและช่วยกันดูแลกันในแต่ละวัน ♡</p>
+        <div class="summary-grid">
+          <article class="summary-card"><span>สมาชิกในบ้าน</span><strong id="member-total">—</strong></article>
+          <article class="summary-card"><span>งานดูแลวันนี้</span><strong id="home-task-total">0</strong></article>
+          <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="home-appointment-total">0</strong></article>
+        </div>
+        <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY MEMBERS</p><h3>สมาชิกในบ้าน</h3></div></div><div id="home-members" class="member-list"><p class="empty">กำลังโหลดสมาชิก…</p></div></div>
+        <div class="panel"><div class="section-heading"><div><p class="eyebrow">TODAY</p><h3>เรื่องที่ควรรู้วันนี้</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้าดูแลคุณตา</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
+        <p class="home-note">โน้ตครอบครัว งานบ้าน และปฏิทินส่วนกลาง จะเพิ่มในขั้นถัดไป โดยข้อมูลเดิมของงานดูแลและนัดโรงพยาบาลยังใช้ต่อได้</p>
+      </section>
+
+      <section id="tab-today" class="tab-panel hidden">
         <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>สิ่งที่ต้องดูแล</h2></div><span id="today-date" class="muted"></span></div>
         <div class="summary-grid">
           <article class="summary-card"><span>งานที่บันทึกไว้วันนี้</span><strong id="task-total">0</strong></article>
