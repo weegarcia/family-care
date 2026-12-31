@@ -9,6 +9,7 @@ let householdName = "";
 let isSignup = false;
 let tasks = [];
 let appointments = [];
+let members = [];
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => $(id).classList.remove("hidden");
@@ -105,7 +106,35 @@ document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>
   show("tab-"+btn.dataset.tab);
 }));
 
-async function refreshAll(){await Promise.all([loadTasks(),loadAppointments(),loadMedicines()]); renderToday();}
+async function refreshAll(){await Promise.all([loadTasks(),loadAppointments(),loadMedicines(),loadMembers()]); renderToday();}
+
+async function loadMembers(){
+  const {data,error}=await supabase.from("household_members").select("user_id,role,joined_at").eq("household_id",householdId).order("joined_at",{ascending:true});
+  if(error){$("home-members").innerHTML='<p class="empty">โหลดรายชื่อสมาชิกไม่สำเร็จ ลองใหม่อีกครั้งนะ</p>';return;}
+  members=data||[];
+  $("member-total").textContent=members.length;
+  $("home-members").innerHTML=members.length?members.map((m,i)=>{
+    const role=m.role==="owner"?"เจ้าของพื้นที่":m.role==="caregiver"?"ผู้ช่วยดูแล":"สมาชิก";
+    const isMe=m.user_id===user.id;
+    return '<div class="member-row"><span class="member-avatar" aria-hidden="true">'+(isMe?"♡":"☺")+'</span><span><strong>'+(isMe?"คุณ":("สมาชิกในบ้าน "+(i+1)))+'</strong><small>'+role+(isMe?" · บัญชีที่ใช้อยู่":"")+'</small></span></div>';
+  }).join(""):'<p class="empty">ยังไม่มีสมาชิกในพื้นที่นี้</p>';
+}
+function renderHome(){
+  $("home-date").textContent=new Date().toLocaleDateString("th-TH",{dateStyle:"long"});
+  $("home-task-total").textContent=tasks.length;
+  $("home-appointment-total").textContent=appointments.length;
+  const pending=tasks.filter(t=>t.todayLog?.status!=="done").length;
+  const parts=[];
+  parts.push('<div class="list-item"><div><strong>งานดูแลวันนี้</strong><small>'+(pending?("ยังมีงานที่ต้องดูแล "+pending+" รายการ"):"ไม่มีงานค้างจากรายการที่บันทึกไว้")+'</small></div></div>');
+  parts.push('<div class="list-item"><div><strong>นัดโรงพยาบาล</strong><small>'+(appointments.length?("มีนัดที่กำลังจะถึง "+appointments.length+" รายการ"):"ยังไม่มีนัดที่กำลังจะถึง")+'</small></div></div>');
+  $("home-highlights").innerHTML=parts.join("");
+}
+document.querySelectorAll("[data-open-tab]").forEach(btn=>btn.addEventListener("click",()=>{
+  const target=btn.dataset.openTab;
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===target));
+  document.querySelectorAll(".tab-panel").forEach(x=>x.classList.add("hidden"));
+  show("tab-"+target);
+}));
 async function loadTasks(){
   const {data,error}=await supabase.from("care_tasks").select("*").eq("household_id",householdId).eq("is_active",true).order("scheduled_time",{ascending:true,nullsFirst:false});
   if(error){msg("task-message",error.message);return;} tasks=data||[];
@@ -159,5 +188,6 @@ function renderToday(){
   $("task-total").textContent=tasks.length;
   $("task-done").textContent=tasks.filter(t=>t.todayLog?.status==="done").length;
   $("appointment-total").textContent=appointments.length;
+  renderHome();
 }
 supabase.auth.getSession().then(({data})=>{user=data.session?.user||null;if(user)boot();else renderSignedOut();});
