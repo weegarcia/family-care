@@ -220,7 +220,7 @@ begin
     from public.family_profile_permissions
     where profile_id = p_profile_id and can_manage
       and member_user_id <> p_member_user_id;
-    if v_manage_count = 0 and v_profile_user_id is distinct from p_member_user_id then
+    if v_manage_count = 0 and v_profile_user_id is null then
       raise exception 'A profile must keep at least one person who can manage it' using errcode = '23514';
     end if;
     delete from public.family_profile_permissions
@@ -237,7 +237,7 @@ begin
       select count(*) into v_manage_count
       from public.family_profile_permissions
       where profile_id = p_profile_id and can_manage;
-      if v_manage_count = 0 then
+      if v_manage_count = 0 and v_profile_user_id is null then
         raise exception 'A profile must keep at least one person who can manage it' using errcode = '23514';
       end if;
     end if;
