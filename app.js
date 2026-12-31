@@ -30,7 +30,7 @@ $("auth-form").addEventListener("submit",async(e)=>{
   e.preventDefault(); const email=$("email").value.trim(); const password=$("password").value;
   $("auth-submit").disabled=true; msg("auth-message","กำลังดำเนินการ…");
   try {
-    const result = isSignup ? await supabase.auth.signUp({email,password}) : await supabase.auth.signInWithPassword({email,password});
+    const result = isSignup ? await supabase.auth.signUp({email,password,options:{emailRedirectTo:"https://weegarcia.github.io/family-care/"}}) : await supabase.auth.signInWithPassword({email,password});
     if(result.error) throw result.error;
     if(isSignup && !result.data.session){msg("auth-message","สมัครสมาชิกแล้ว กรุณาเปิดอีเมลเพื่อยืนยันบัญชี จากนั้นกลับมาเข้าสู่ระบบ",true);return;}
     user=result.data.user; await boot();
