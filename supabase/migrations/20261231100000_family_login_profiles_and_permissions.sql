@@ -396,6 +396,23 @@ alter table public.medications add constraint medications_subject_profile_fk
 alter table public.medication_logs add constraint medication_logs_subject_profile_fk
   foreign key (household_id,subject_profile_id) references public.family_profiles(household_id,id);
 
+-- Keep every child log/preparation tied to the exact subject of its parent.
+alter table public.care_tasks add constraint care_tasks_household_id_id_subject_key
+  unique (household_id,id,subject_profile_id);
+alter table public.appointments add constraint appointments_household_id_id_subject_key
+  unique (household_id,id,subject_profile_id);
+alter table public.medications add constraint medications_household_id_id_subject_key
+  unique (household_id,id,subject_profile_id);
+alter table public.care_task_logs add constraint care_task_logs_parent_subject_fk
+  foreign key (household_id,task_id,subject_profile_id)
+  references public.care_tasks(household_id,id,subject_profile_id);
+alter table public.appointment_preparations add constraint appointment_preparations_parent_subject_fk
+  foreign key (household_id,appointment_id,subject_profile_id)
+  references public.appointments(household_id,id,subject_profile_id);
+alter table public.medication_logs add constraint medication_logs_parent_subject_fk
+  foreign key (household_id,medication_id,subject_profile_id)
+  references public.medications(household_id,id,subject_profile_id);
+
 create or replace function private.sync_task_log_subject_profile()
 returns trigger language plpgsql security definer set search_path = '' as $function$
 begin
