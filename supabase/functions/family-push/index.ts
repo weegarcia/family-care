@@ -40,7 +40,7 @@ Deno.serve(async(req)=>{
       if(!cronSecret||req.headers.get("x-cron-secret")!==cronSecret) return json({error:"Unauthorized"},401);
       const now=new Date();
       const bangkokHour=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Bangkok",hour:"2-digit",hourCycle:"h23"}).format(now));
-      if(bangkokHour<8||bangkokHour>=22) return json({ok:true,quietHours:true,sent:0});
+      if(bangkokHour<7||bangkokHour>=22) return json({ok:true,quietHours:true,sent:0});
       const {data:due,error}=await admin.from("family_message_recipients")
         .select("message_id,recipient_user_id,household_id,reminder_count,family_messages!inner(title,body,created_at)")
         .eq("reminder_enabled",true).is("replied_at",null).lte("next_reminder_at",now.toISOString()).limit(100);
