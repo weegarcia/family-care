@@ -13,14 +13,14 @@ webpush.setVapidDetails(subject, publicKey, privateKey);
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-cron-secret" }
 });
-const sendToUser = async (userId: string, title: string, body: string, messageId: string, urlPath: string) => {
+const sendToUser = async (userId: string, title: string, body: string, messageId: string, urlPath: string, notificationTag=`family-message-${messageId}`, renotify=false) => {
   const {data:subs,error}=await admin.from("family_push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id",userId);
   if(error) throw error;
   let sent=0;
   for(const sub of subs||[]){
     try{
       await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},JSON.stringify({
-        title,body,url:urlPath,tag:"family-message-"+messageId
+        title,body,url:urlPath,tag:notificationTag,renotify
       }));
       sent++;
     }catch(err){
@@ -48,7 +48,7 @@ Deno.serve(async(req)=>{
       let sent=0;
       for(const r of due||[]){
         const message=(r as any).family_messages;
-        const n=await sendToUser(r.recipient_user_id,"ยังมีโพสต์อิทที่รอคำตอบ 💌",message.title+" · "+message.body.slice(0,100),r.message_id,"./#postit-"+r.message_id);
+        const n=await sendToUser(r.recipient_user_id,"ยังมีโพสต์อิทที่รอคำตอบ 💌",message.title+" · "+message.body.slice(0,100),r.message_id,"./#postit-"+r.message_id,`family-message-${r.message_id}-reminder-${r.reminder_count+1}`,true);
         sent+=n;
         const next=new Date(now.getTime()+2*60*60*1000);
         await admin.from("family_message_recipients").update({reminder_count:r.reminder_count+1,next_reminder_at:next.toISOString()}).eq("message_id",r.message_id).eq("recipient_user_id",r.recipient_user_id).is("replied_at",null);
