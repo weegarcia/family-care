@@ -62,6 +62,7 @@
         <button class="tab active" data-tab="home">หน้าครอบครัว</button>
         <button class="tab" data-tab="today">ดูแล</button>
         <button class="tab" data-tab="household-chores">งานบ้าน</button>
+        <button class="tab" data-tab="family-messages">โพสต์อิท</button>
         <button class="tab" data-tab="tasks">กิจวัตร</button>
         <button class="tab" data-tab="medicines">ข้อมูลยา</button>
         <button class="tab" data-tab="appointments">นัดหมาย</button>
@@ -109,6 +110,22 @@
         <div class="panel"><h3>ทำเสร็จแล้ว</h3><div id="household-chore-done" class="stack-list"><p class="empty">ยังไม่มีงานที่เสร็จแล้ว</p></div></div>
       </section>
 
+
+      <section id="tab-family-messages" class="tab-panel hidden">
+        <div class="section-heading"><div><p class="eyebrow">LITTLE FAMILY NOTES</p><h2>บอร์ดโพสต์อิทของเรา 💌</h2></div></div>
+        <p class="home-welcome">ฝากข้อความถึงกันได้ ทุกคนอ่านได้ แต่ตอบกลับได้เฉพาะคนที่ถูกเลือกนะ ♡</p>
+        <form id="family-message-form" class="panel form-grid">
+          <h3 class="full">แปะโพสต์อิทใบใหม่</h3>
+          <label>แบบไหน<select id="family-message-kind"><option value="message">ฝากข้อความ</option><option value="note">โน้ตเตือนความจำ</option></select></label>
+          <label>หัวข้อ<input id="family-message-title" maxlength="120" placeholder="เช่น แม่อย่าลืม..." required></label>
+          <label class="full">เขียนอะไรไว้บ้าง<textarea id="family-message-body" rows="3" maxlength="3000" placeholder="พิมพ์ข้อความถึงคนในบ้าน..." required></textarea></label>
+          <fieldset class="full message-recipient-field"><legend>เลือกคนที่ตอบกลับได้</legend><div id="family-message-recipients" class="message-recipient-list"></div></fieldset>
+          <button class="primary full" type="submit">แปะโพสต์อิท 💛</button>
+          <p id="family-message-status" class="message full" aria-live="polite"></p>
+        </form>
+        <div class="section-heading"><h3>โพสต์อิทในบ้าน</h3><span class="muted">ข้อความใหม่อยู่ด้านบน</span></div>
+        <div id="family-message-board" class="postit-board"><p class="empty">กำลังโหลดโพสต์อิท…</p></div>
+      </section>
       <section id="tab-tasks" class="tab-panel hidden">
         <div class="section-heading"><div><p class="eyebrow">CARE ROUTINE</p><h2>กิจวัตรและงานดูแล</h2></div></div>
         <form id="task-form" class="panel form-grid">
