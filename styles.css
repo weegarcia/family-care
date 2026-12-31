@@ -96,3 +96,9 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .postit-reply-form textarea{background:#ffffff9c;border-color:#9e8b6b66;min-height:60px}
 .postit-reply-form button{align-self:flex-end;background:#fffaf0}
 @media(max-width:620px){.postit-board{grid-template-columns:1fr;gap:13px}.postit{transform:none!important}.postit h3{font-size:17px}}
+
+.push-setup{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px}
+.push-setup strong{display:block;font-size:13px;color:#594938}
+.push-setup small{display:block;font-size:11px;color:#887b6d;margin-top:3px;line-height:1.5}
+.push-setup .mini-button{min-height:40px}
+@media(max-width:480px){.push-setup{align-items:flex-start;flex-direction:column}.push-setup .mini-button{width:100%}}
