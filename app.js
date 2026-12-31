@@ -36,6 +36,7 @@ const categoryNames = {meal:"อาหาร",medication:"ยา",hygiene:"เ�
 
 $("profile-open").addEventListener("click",()=>{$("profile-dialog").showModal();});
 $("profile-close").addEventListener("click",()=>$("profile-dialog").close());
+$("member-widget").addEventListener("click",()=>$("profile-dialog").showModal());
 $("profile-dialog").addEventListener("click",event=>{if(event.target===$("profile-dialog"))$("profile-dialog").close();});
 function setAuthMode() {
   $("auth-heading").textContent = isSignup ? "สร้างบัญชีครอบครัว" : "เข้าสู่ระบบ";
@@ -216,7 +217,7 @@ async function loadMembers(){
   members=members.map(p=>({...p,canView:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_view),canManage:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_manage)}));
   $("member-total").textContent=members.length;
   const avatars={heart:"♡",flower:"🌷",sun:"☀️",star:"⭐",cat:"🐱",dog:"🐶",person:"☺"};
-  $("home-members").innerHTML=members.length?members.map(m=>'<div class="member-row"><span class="member-avatar" aria-hidden="true">'+(avatars[m.avatar_key]||"☺")+'</span><span><strong>'+esc(m.display_name)+'</strong></span></div>').join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
+  // Member names are intentionally shown only in the profile dialog.
   $("profile-list").innerHTML=members.length?members.map(profilePermissionHtml).join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
   populateProfileSelects();
   renderTaskFilters();
@@ -371,12 +372,24 @@ function renderTaskLists(){
 }
 async function loadTasks(){
   const {data,error}=await supabase.from("care_tasks").select("*").eq("household_id",householdId).eq("is_active",true).order("scheduled_time",{ascending:true,nullsFirst:false});
-  if(error){msg("task-message",error.message);return;} tasks=data||[];
+  if(error){msg("task-message",error.message);return;}
+  tasks=(data||[]).filter(t=>taskOccursOn(t,localDate()));
   const {data:logs}=await supabase.from("care_task_logs").select("*").eq("household_id",householdId).eq("task_date",localDate()).order("recorded_at",{ascending:false});
   const latest={}; for(const l of (logs||[])) if(!latest[l.task_id]) latest[l.task_id]=l;
   tasks=tasks.map(t=>({...t,todayLog:latest[t.id]}));
   renderTaskLists();
 }
+function taskOccursOn(task,dateValue){
+  if(!task.recurrence_rule)return true;
+  const date=new Date(dateValue+"T12:00:00"),start=new Date(String(task.created_at).slice(0,10)+"T12:00:00");
+  if(date<start||(task.recurrence_until&&dateValue>task.recurrence_until))return false;
+  const f=task.recurrence_rule.frequency;
+  if(f==="daily")return true;
+  if(f==="weekly")return (task.recurrence_rule.weekdays||[]).includes((date.getDay()+6)%7);
+  if(f==="monthly")return date.getDate()===start.getDate();
+  return true;
+}
+$("task-repeat").addEventListener("change",()=>{$("task-repeat-days").classList.toggle("hidden",$("task-repeat").value!=="weekly");});
 function taskHtml(t){
   const status=t.todayLog?.status==="done"?"ทำแล้ว":t.todayLog?.status==="postponed"?"เลื่อน":t.todayLog?.status==="uncertain"?"ไม่แน่ใจ":"ยังไม่บันทึก";
   const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
@@ -390,7 +403,10 @@ async function logTask(id,status){
 $("task-form").addEventListener("submit",async(e)=>{
   e.preventDefault(); const subject=$("task-profile").value;
   if(!subject){msg("task-message","เลือกประวัติสมาชิกก่อนนะ");return;}
-  const payload={household_id:householdId,subject_profile_id:subject,title:$("task-title").value.trim(),category:$("task-category").value,scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,created_by:user.id};
+  const repeat=$("task-repeat").value;
+  const weekdays=[...$("task-repeat-days").querySelectorAll("input:checked")].map(x=>Number(x.value));
+  if(repeat==="weekly"&&!weekdays.length){msg("task-message","เลือกวันที่ต้องการทำซ้ำก่อนนะ");return;}
+  const payload={household_id:householdId,subject_profile_id:subject,title:$("task-title").value.trim(),category:$("task-category").value,scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,recurrence_rule:repeat==="none"?null:{frequency:repeat,weekdays},recurrence_until:$("task-repeat-until").value||null,created_by:user.id};
   const {error}=await supabase.from("care_tasks").insert(payload); if(error){msg("task-message",error.message);return;}
   e.target.reset();msg("task-message","เพิ่มงานแล้ว",true);await loadTasks();renderToday();
 });
@@ -419,11 +435,15 @@ function householdChoreHtml(chore){
 }
 function renderHouseholdChores(){
   const open=householdChores.filter(c=>c.status!=="done");
-  const done=householdChores.filter(c=>c.status==="done");
+  const selectedDate=$("chore-history-date")?.value||localDate();
+  const done=householdChores.filter(c=>c.status==="done"&&localDate(new Date(c.completed_at||c.updated_at||c.created_at))===selectedDate);
   $("chore-open-total").textContent=open.length+" รายการ";
   $("household-chore-list").innerHTML=open.length?open.map(householdChoreHtml).join(""):'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>';
-  $("household-chore-done").innerHTML=done.length?done.map(householdChoreHtml).join(""):'<p class="empty">ยังไม่มีงานที่เสร็จแล้ว</p>';
+  $("chore-done-total").textContent=done.length+" รายการ";
+  $("household-chore-done").innerHTML=done.length?done.map(householdChoreHtml).join(""):'<p class="empty">วันนี้ยังไม่มีรายการที่เสร็จแล้ว</p>';
 }
+$("chore-history-date").value=localDate();
+$("chore-history-date").addEventListener("change",renderHouseholdChores);
 $("household-chore-form").addEventListener("submit",async(e)=>{
   e.preventDefault();
   const title=$("chore-title").value.trim();
@@ -455,7 +475,7 @@ document.addEventListener("click",async(event)=>{
   button.disabled=true;
   try{
     const {data,error}=await supabase.from("household_chores")
-      .update({status:next,updated_by:user.id})
+      .update({status:next,updated_by:user.id,completed_at:next==="done"?new Date().toISOString():null})
       .eq("id",id).eq("household_id",householdId)
       .select("id").maybeSingle();
     if(error)throw error;
@@ -509,13 +529,14 @@ function familyMessagePostitHtml(message,recipients,replies){
   const color=colors[Math.abs([...message.id].reduce((n,c)=>n+c.charCodeAt(0),0))%colors.length];
   const myRecipient=recipients.find(r=>r.recipient_user_id===user.id);
   const canReply=!!myRecipient;
+  const options=Array.isArray(message.reply_options)?message.reply_options:[];
   const replyRows=replies.map(r=>{
     const name=householdUsers.find(m=>m.user_id===r.author_user_id)?.display_name||"คนในบ้าน";
     return '<div class="postit-reply"><strong>'+esc(name)+'</strong><p>'+esc(r.body)+'</p><small>'+dateTime(r.created_at)+'</small></div>';
   }).join("");
   return '<article id="postit-'+message.id+'" class="postit '+color+'"><div class="postit-top"><span>'+(message.kind==="note"?"📝 โน้ต":"💌 ฝากข้อความ")+'</span><small>'+dateTime(message.created_at)+'</small></div><h3>'+esc(message.title)+'</h3><p class="postit-body">'+esc(message.body)+'</p><div class="postit-byline">จาก '+esc(sender)+' · '+(recipients.length?"ถึง "+esc(recipients.map(r=>householdUsers.find(m=>m.user_id===r.recipient_user_id)?.display_name||"คนในบ้าน").join(", ")):"อ่านได้ทุกคน")+'</div>'+
     (replyRows?'<div class="postit-replies">'+replyRows+'</div>':'')+
-    (canReply?'<form class="postit-reply-form" data-reply-message="'+message.id+'"><textarea rows="2" maxlength="2000" placeholder="ตอบกลับโพสต์อิทนี้..." required></textarea><button class="mini-button" type="submit">ส่งคำตอบ</button></form>':(myRecipient?"":'<small class="postit-readonly">อ่านได้ทุกคนในบ้าน ♡</small>'))+
+    (canReply?'<form class="postit-reply-form" data-reply-message="'+message.id+'">'+(options.length?'<label>เลือกคำตอบ<select data-reply-option><option value="">เลือกคำตอบ (หรือเขียนเอง)</option>'+options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join("")+'</select></label>':'')+'<textarea rows="2" maxlength="2000" placeholder="หรือพิมพ์คำตอบเพิ่มเติม..." required></textarea><button class="mini-button" type="submit">ส่งคำตอบ</button></form>':(myRecipient?"":'<small class="postit-readonly">อ่านได้ทุกคนในบ้าน ♡</small>'))+
     (myRecipient&&!myRecipient.read_at?'<small class="postit-readonly">📌 ข้อความนี้ส่งถึงเรา</small>':'')+'</article>';
 }
 async function loadFamilyMessages(){
@@ -532,7 +553,8 @@ async function loadFamilyMessages(){
   if(recipientsResult.error||repliesResult.error){target.innerHTML='<p class="empty">โหลดรายละเอียดโพสต์อิทไม่สำเร็จ</p>';return;}
   const recipients=recipientsResult.data||[],replies=repliesResult.data||[];
   const unread=recipients.filter(r=>r.recipient_user_id===user.id&&!r.read_at);
-  for(const item of unread) await supabase.from("family_message_recipients").update({read_at:new Date().toISOString()}).eq("message_id",item.message_id).eq("recipient_user_id",user.id);
+  const badge=$("postit-unread-badge");
+  if(badge){badge.textContent=String(unread.length);badge.classList.toggle("hidden",unread.length===0);}
   target.innerHTML=familyMessages.map(m=>familyMessagePostitHtml(m,recipients.filter(r=>r.message_id===m.id),replies.filter(r=>r.message_id===m.id))).join("");
 }
 $("family-message-form").addEventListener("submit",async e=>{
@@ -543,7 +565,8 @@ $("family-message-form").addEventListener("submit",async e=>{
   if(!selected.length){msg("family-message-status","เลือกคนที่ตอบกลับได้อย่างน้อย 1 คนก่อนนะ");return;}
   const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
   try{
-    const {data:message,error}=await supabase.from("family_messages").insert({household_id:householdId,kind:$("family-message-kind").value,title,body,sender_user_id:user.id}).select("*").single();
+    const options=$("family-message-options").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,8);
+    const {data:message,error}=await supabase.from("family_messages").insert({household_id:householdId,kind:$("family-message-kind").value,title,body,reply_options:options,sender_user_id:user.id}).select("*").single();
     if(error)throw error;
     const {error:recipientError}=await supabase.from("family_message_recipients").insert(selected.map(recipient_user_id=>({message_id:message.id,household_id:householdId,recipient_user_id})));
     if(recipientError)throw recipientError;
@@ -559,6 +582,9 @@ document.addEventListener("submit",async event=>{
   event.preventDefault();const body=form.querySelector("textarea").value.trim();if(!body)return;
   const button=form.querySelector("button");button.disabled=true;
   try{
+    const chosen=form.querySelector("[data-reply-option]")?.value||"";
+    const typed=form.querySelector("textarea").value.trim();
+    const body=typed||chosen;if(!body)return;
     const {error}=await supabase.from("family_message_replies").insert({message_id:form.dataset.replyMessage,household_id:householdId,author_user_id:user.id,body});
     if(error)throw error;
     await loadFamilyMessages();
@@ -569,7 +595,7 @@ document.addEventListener("submit",async event=>{
 async function loadAppointments(){
   const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").gte("appointment_at",new Date().toISOString()).order("appointment_at",{ascending:true});
   if(error){msg("appointment-message",error.message);return;} appointments=data||[];
-  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"นัดหมาย")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${dateTime(a.appointment_at)} · ${esc(a.department||"ไม่ระบุแผนก")}${a.details?" · "+esc(a.details):""}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
+  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"ระบุธุระ")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${esc(a.department||"ไม่ระบุสถานที่")} · ${dateTime(a.appointment_at)}${a.details?" · "+esc(a.details):""}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
   $("appointment-list").innerHTML=html;$("upcoming-appointments").innerHTML=html;
 }
 $("appointment-form").addEventListener("submit",async(e)=>{
