@@ -9,6 +9,7 @@ let householdName = "";
 let isSignup = false;
 let tasks = [];
 let appointments = [];
+let householdChores = [];
 let members = [];
 let householdUsers = [];
 let profilePermissions = [];
@@ -193,7 +194,7 @@ async function acceptInvitation(){
   }
 }
 
-async function refreshAll(){await loadMembers(); await Promise.all([loadTasks(),loadAppointments(),loadMedicines()]); renderToday();}
+async function refreshAll(){await loadMembers(); await Promise.all([loadTasks(),loadAppointments(),loadMedicines(),loadHouseholdChores()]); renderToday();}
 
 async function loadMembers(){
   const [profilesResult,usersResult,permissionsResult]=await Promise.all([
@@ -253,6 +254,12 @@ function profilePermissionHtml(profile){
 }
 function populateProfileSelects(){
   const editable=members.filter(p=>p.canManage);
+  const choreSelect=$("chore-assignee");
+  if(choreSelect){
+    const previous=choreSelect.value;
+    choreSelect.innerHTML='<option value="">ยังไม่ระบุคน</option>'+members.map(p=>'<option value="'+p.id+'">'+esc(p.display_name)+'</option>').join("");
+    if(members.some(p=>p.id===previous))choreSelect.value=previous;
+  }
   ["task-profile","med-profile","appt-profile"].forEach(id=>{
     const select=$(id);if(!select)return;
     const previous=select.value;
@@ -307,6 +314,7 @@ function renderHome(){
   $("home-date").textContent=today.toLocaleDateString("th-TH",{dateStyle:"long"});
   $("home-task-total").textContent=tasks.filter(t=>t.todayLog?.status!=="done").length;
   $("home-appointment-total").textContent=appointments.length;
+  $("home-chores-total").textContent=householdChores.filter(c=>c.status!=="done").length;
   const upcomingTasks=tasks.filter(t=>t.todayLog?.status!=="done").slice(0,4);
   const upcomingAppointments=appointments.slice(0,3);
   const taskRows=upcomingTasks.map(t=>{
@@ -320,7 +328,9 @@ function renderHome(){
   }).join("");
   $("home-highlights").innerHTML=
     '<div class="home-highlight-group"><h4>งานดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
-    '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>';
+    '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>'+
+    '<div class="home-highlight-group"><h4>งานบ้านที่ยังต้องทำ</h4>'+
+      (householdChores.filter(c=>c.status!=="done").slice(0,4).map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+(c.due_at?dateTime(c.due_at):"ไม่กำหนดเวลา")+'</small></div><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>')+'</div>';
 }
 document.addEventListener("click",event=>{
   const btn=event.target.closest("[data-open-tab]");if(!btn)return;
@@ -380,6 +390,75 @@ $("task-form").addEventListener("submit",async(e)=>{
   e.target.reset();msg("task-message","เพิ่มงานแล้ว",true);await loadTasks();renderToday();
 });
 
+
+async function loadHouseholdChores(){
+  const {data,error}=await supabase.from("household_chores")
+    .select("id,title,details,assigned_profile_id,due_at,status,created_at,created_by,updated_by")
+    .eq("household_id",householdId)
+    .order("due_at",{ascending:true,nullsFirst:false})
+    .order("created_at",{ascending:false});
+  if(error){msg("chore-message","โหลดงานบ้านไม่สำเร็จ: "+error.message);return;}
+  householdChores=data||[];
+  renderHouseholdChores();
+  if(typeof renderHome==="function" && householdId) renderHome();
+}
+function householdChoreHtml(chore){
+  const assignee=members.find(p=>p.id===chore.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย";
+  const status=chore.status==="done"?"เสร็จแล้ว":chore.status==="in_progress"?"กำลังทำ":"รอทำ";
+  const actions=chore.status==="pending"
+    ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="in_progress">เริ่มทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">เสร็จแล้ว</button>'
+    :chore.status==="in_progress"
+      ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">เสร็จแล้ว</button>'
+      :'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">เปิดงานอีกครั้ง</button>';
+  return '<div class="list-item chore-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(chore.title)+'</strong><span class="chore-status '+chore.status+'">'+status+'</span></div><small>มอบหมายให้ '+esc(assignee)+' · '+(chore.due_at?dateTime(chore.due_at):"ไม่กำหนดเวลา")+(chore.details?"<br>"+esc(chore.details):"")+'</small></div><div class="chore-actions">'+actions+'</div></div>';
+}
+function renderHouseholdChores(){
+  const open=householdChores.filter(c=>c.status!=="done");
+  const done=householdChores.filter(c=>c.status==="done");
+  $("chore-open-total").textContent=open.length+" รายการ";
+  $("household-chore-list").innerHTML=open.length?open.map(householdChoreHtml).join(""):'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>';
+  $("household-chore-done").innerHTML=done.length?done.map(householdChoreHtml).join(""):'<p class="empty">ยังไม่มีงานที่เสร็จแล้ว</p>';
+}
+$("household-chore-form").addEventListener("submit",async(e)=>{
+  e.preventDefault();
+  const title=$("chore-title").value.trim();
+  if(!title){msg("chore-message","ใส่งานที่ต้องทำก่อนนะ");return;}
+  const dueValue=$("chore-due").value;
+  const payload={
+    household_id:householdId,
+    title,
+    details:$("chore-details").value.trim()||null,
+    assigned_profile_id:$("chore-assignee").value||null,
+    due_at:dueValue?new Date(dueValue).toISOString():null,
+    created_by:user.id
+  };
+  const button=e.submitter||e.target.querySelector('button[type="submit"]');
+  button.disabled=true;
+  try{
+    const {error}=await supabase.from("household_chores").insert(payload);
+    if(error)throw error;
+    e.target.reset();
+    msg("chore-message","เพิ่มงานบ้านแล้ว",true);
+    await loadHouseholdChores();
+  }catch(err){msg("chore-message",err.message||"เพิ่มงานไม่สำเร็จ");}
+  finally{button.disabled=false;}
+});
+document.addEventListener("click",async(event)=>{
+  const button=event.target.closest("[data-chore-status]");
+  if(!button)return;
+  const id=button.dataset.choreStatus,next=button.dataset.nextStatus;
+  button.disabled=true;
+  try{
+    const {data,error}=await supabase.from("household_chores")
+      .update({status:next,updated_by:user.id})
+      .eq("id",id).eq("household_id",householdId)
+      .select("id").maybeSingle();
+    if(error)throw error;
+    if(!data)throw new Error("ไม่มีสิทธิ์เปลี่ยนสถานะงานนี้ หรือรายการถูกเปลี่ยนไปแล้ว");
+    await loadHouseholdChores();
+  }catch(err){msg("chore-message",err.message||"เปลี่ยนสถานะไม่สำเร็จ");}
+  finally{button.disabled=false;}
+});
 async function loadAppointments(){
   const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").gte("appointment_at",new Date().toISOString()).order("appointment_at",{ascending:true});
   if(error){msg("appointment-message",error.message);return;} appointments=data||[];
