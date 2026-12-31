@@ -115,3 +115,43 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .postit-board{display:block}.postit-group{margin:0 0 18px}.postit-group>h3{font-size:15px;margin:0 0 10px;color:#5d4a39}.postit-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;align-items:start}.postit-archive{border-top:1px solid #e7ded2;padding-top:12px}.postit-archive>summary{font-size:14px}
 .task-done-details{border-top:1px solid #eee8df;margin-top:14px;padding-top:10px}
 @media(max-width:620px){.postit-group-grid{grid-template-columns:1fr;gap:13px}}
+
+/* Focused creation and family care dashboard */
+.heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.add-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:9px 14px;border:1px solid #bca994;border-radius:13px;background:#fffaf3;color:#5d4938;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.add-button:hover{background:#f2e8dc}
+.quick-create{position:relative}.quick-create>summary{list-style:none}.quick-create>summary::-webkit-details-marker{display:none}
+.quick-create-menu{position:absolute;z-index:20;right:0;top:calc(100% + 7px);min-width:190px;padding:7px;background:#fffdf9;border:1px solid #e7ded2;border-radius:13px;box-shadow:0 10px 28px #4d39251a;display:flex;flex-direction:column;gap:3px}
+.quick-create-menu button{border:0;background:transparent;color:#594938;text-align:left;padding:10px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer}
+.quick-create-menu button:hover{background:#f5eee5}
+.member-summary{min-width:0}.member-preview{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.member-chip{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:#f3ece3;color:#5b4938;font-size:12px;font-weight:600}
+#task-progress,#home-task-progress{font-variant-numeric:tabular-nums}
+.medicine-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.medicine-card{min-width:0;padding:15px;border:1px solid #e7ded2;border-radius:16px;background:#fffdf9}
+.medicine-package-image{display:block;width:100%;max-height:180px;object-fit:contain;border-radius:10px;background:#f8f4ee;margin-bottom:12px}
+.medicine-card-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.medicine-card-head h3{margin:4px 0;font-size:16px;color:#594938}
+.medicine-card-head p{font-size:12px;margin:2px 0;color:#75685c;overflow-wrap:anywhere}
+.medicine-card-head small,.med-owner{font-size:11px;color:#887b6d}
+.med-owner{font-weight:700}
+.med-stock-status{flex-shrink:0;padding:5px 8px;border-radius:99px;background:#edf2e8;color:#536b49;font-size:10px;font-weight:700}
+.med-stock-status.low{background:#fff0e7;color:#a34d28}
+.med-schedule{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.med-schedule-chip{padding:6px 9px;border-radius:8px;background:#f4eee6;color:#5d4938;font-size:12px;font-weight:600}
+.med-stock{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:11px;border-radius:10px;background:#f8f4ee}
+.med-stock small{display:block;font-size:10px;color:#887b6d}.med-stock strong{display:block;font-size:14px;color:#594938;margin-top:3px}
+.med-expiry{display:block;margin-top:8px;color:#887b6d;font-size:11px}
+.med-directions{font-size:12px;line-height:1.65;color:#594938;white-space:pre-wrap;margin:10px 0 4px}
+.med-warning{padding:9px 10px;border-radius:9px;background:#fff1e8;color:#9a4b2b;font-size:12px;line-height:1.5}
+.med-actions,.med-history{border-top:1px solid #eee5da;margin-top:12px;padding-top:10px}
+.med-actions>summary,.med-history>summary{font-size:12px}
+.med-log-form,.med-stock-form{display:grid;gap:9px;margin:12px 0;padding:12px;background:#f8f4ee;border-radius:11px}
+.med-log-form h4,.med-stock-form h4{margin:0;color:#594938;font-size:13px}
+.med-log-form label,.med-stock-form label{font-size:11px}
+.med-log-form input,.med-log-form select,.med-stock-form input{min-height:38px;padding:8px}
+.med-log-dose{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.med-log-row{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:9px 0;border-bottom:1px solid #eee5da;font-size:11px}
+.med-log-row small{grid-column:1/-1;color:#75685c;overflow-wrap:anywhere}
+.med-log-row strong{color:#5b6e4f}
+@media(max-width:700px){.medicine-list{grid-template-columns:1fr}.heading-actions{justify-content:flex-end}.add-button{min-height:40px}}
