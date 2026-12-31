@@ -10,6 +10,8 @@ let isSignup = false;
 let tasks = [];
 let appointments = [];
 let members = [];
+let canManageHousehold = false;
+let inviteToken = new URLSearchParams(location.search).get("invite");
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => $(id).classList.remove("hidden");
@@ -40,7 +42,7 @@ $("auth-form").addEventListener("submit",async(e)=>{
 });
 
 $("signout").addEventListener("click",async()=>{await supabase.auth.signOut();});
-supabase.auth.onAuthStateChange((_event,session)=>{user=session?.user||null; if(user) boot(); else renderSignedOut();});
+supabase.auth.onAuthStateChange((_event,session)=>{user=session?.user||null; if(user && !inviteToken) boot(); else if(!user && !inviteToken) renderSignedOut();});
 
 function renderSignedOut(){hide("app-view");hide("setup-view");show("auth-view");hide("signout");}
 async function boot(){
@@ -50,6 +52,8 @@ async function boot(){
   if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
   if(!data){hide("app-view");show("setup-view");return;}
   householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
+  canManageHousehold=data.role==="owner";
+  $("invite-panel").classList.toggle("hidden",!canManageHousehold);
   $("household-title").textContent=householdName;
   hide("setup-view");show("app-view");
   await refreshAll();
@@ -106,18 +110,57 @@ document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>
   show("tab-"+btn.dataset.tab);
 }));
 
+$("invite-form").addEventListener("submit",async(e)=>{
+  e.preventDefault();
+  if(!canManageHousehold){msg("invite-message","ไม่สามารถสร้างคำเชิญได้");return;}
+  const name=$("invite-name").value.trim(), avatar=$("invite-avatar").value;
+  if(!name){msg("invite-message","ใส่ชื่อก่อนนะ");return;}
+  const button=e.submitter||$("invite-form").querySelector('button[type="submit"]');
+  button.disabled=true; msg("invite-message","กำลังสร้างลิงก์เชิญ…");
+  try{
+    const {data,error}=await supabase.rpc("create_family_invite",{p_household_id:householdId,p_display_name:name,p_avatar_key:avatar});
+    if(error) throw error;
+    const url=new URL(location.href); url.searchParams.set("invite",data.token);
+    $("invite-url").value=url.toString(); show("invite-result");
+    $("invite-name").value="";
+    msg("invite-message","สร้างลิงก์แล้ว · ใช้ได้ 7 วันและรับได้ครั้งเดียว",true);
+    await loadMembers();
+  }catch(err){msg("invite-message",err.message||"สร้างคำเชิญไม่สำเร็จ");}
+  finally{button.disabled=false;}
+});
+$("copy-invite").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText($("invite-url").value);msg("invite-message","คัดลอกลิงก์แล้ว",true);}
+  catch{msg("invite-message","คัดลอกไม่สำเร็จ กรุณาคัดลอกลิงก์ด้วยตัวเอง");}
+});
+async function acceptInvitation(){
+  hide("auth-view"); hide("setup-view"); show("invite-view");
+  msg("invite-message-status","กำลังเตรียมคำเชิญ…");
+  try{
+    let session=(await supabase.auth.getSession()).data.session;
+    if(!session){
+      const signed=await supabase.auth.signInAnonymously();
+      if(signed.error) throw new Error("ยังไม่สามารถเข้าใช้โดยไม่ใช้อีเมลได้ กรุณาตรวจสอบการเปิด anonymous sign-in ในระบบ");
+      session=signed.data.session;
+    }
+    user=session.user;
+    const {error}=await supabase.rpc("claim_family_invite",{p_token:inviteToken});
+    if(error) throw error;
+    inviteToken=null;
+    history.replaceState({},document.title,location.pathname);
+    msg("invite-message-status","เข้าร่วมบ้านเรียบร้อยแล้ว",true);
+    await boot();
+  }catch(err){msg("invite-message-status",err.message||"รับคำเชิญไม่สำเร็จ");}
+}
+
 async function refreshAll(){await Promise.all([loadTasks(),loadAppointments(),loadMedicines(),loadMembers()]); renderToday();}
 
 async function loadMembers(){
-  const {data,error}=await supabase.from("household_members").select("user_id,role,joined_at").eq("household_id",householdId).order("joined_at",{ascending:true});
+  const {data,error}=await supabase.from("family_profiles").select("id,display_name,avatar_key,auth_user_id,created_at").eq("household_id",householdId).order("created_at",{ascending:true});
   if(error){$("home-members").innerHTML='<p class="empty">โหลดรายชื่อสมาชิกไม่สำเร็จ ลองใหม่อีกครั้งนะ</p>';return;}
   members=data||[];
   $("member-total").textContent=members.length;
-  $("home-members").innerHTML=members.length?members.map((m,i)=>{
-    const role=m.role==="owner"?"เจ้าของพื้นที่":m.role==="caregiver"?"ผู้ช่วยดูแล":"สมาชิก";
-    const isMe=m.user_id===user.id;
-    return '<div class="member-row"><span class="member-avatar" aria-hidden="true">'+(isMe?"♡":"☺")+'</span><span><strong>'+(isMe?"คุณ":("สมาชิกในบ้าน "+(i+1)))+'</strong><small>'+role+(isMe?" · บัญชีที่ใช้อยู่":"")+'</small></span></div>';
-  }).join(""):'<p class="empty">ยังไม่มีสมาชิกในพื้นที่นี้</p>';
+  const avatars={heart:"♡",flower:"🌷",sun:"☀️",star:"⭐",cat:"🐱",dog:"🐶",person:"☺"};
+  $("home-members").innerHTML=members.length?members.map(m=>'<div class="member-row"><span class="member-avatar" aria-hidden="true">'+(avatars[m.avatar_key]||"☺")+'</span><span><strong>'+esc(m.display_name)+'</strong></span></div>').join(""):'<p class="empty">ยังไม่มีสมาชิกในพื้นที่นี้</p>';
 }
 function renderHome(){
   $("home-date").textContent=new Date().toLocaleDateString("th-TH",{dateStyle:"long"});
@@ -190,4 +233,4 @@ function renderToday(){
   $("appointment-total").textContent=appointments.length;
   renderHome();
 }
-supabase.auth.getSession().then(({data})=>{user=data.session?.user||null;if(user)boot();else renderSignedOut();});
+supabase.auth.getSession().then(({data})=>{user=data.session?.user||null;if(inviteToken){acceptInvitation();return;}if(user)boot();else renderSignedOut();});
