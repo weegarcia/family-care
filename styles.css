@@ -15,7 +15,7 @@ input,select,textarea{width:100%;border:1px solid #ddd3c7;border-radius:11px;bac
 #invite-result{margin-top:12px}#invite-url{font-size:12px}.stack-list{display:flex;flex-direction:column;gap:9px}.list-item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #eee8df}.list-item:last-child{border:0}.list-item strong{display:block;font-size:14px}.list-item small{display:block;color:#8b8177;font-size:11px;margin-top:3px;line-height:1.6}.empty{color:#968c81;font-size:13px;margin:0;padding:4px 0}.mini-button{border:1px solid #d8cbbb;border-radius:9px;background:#f7f1e8;color:#66503e;padding:7px 10px;font-size:12px;white-space:nowrap}.mini-button:disabled{opacity:.45;cursor:default}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.form-grid h3{grid-column:1/-1}.full{grid-column:1/-1}.notice{background:#f0e8dc;border-left:3px solid #9b8066;color:#65584c;padding:12px 14px;border-radius:9px;font-size:12px;line-height:1.7;margin:0 0 15px}
 footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
-@media(max-width:680px){.shell{width:min(100% - 24px,560px);padding-top:12px}.topbar{margin-bottom:18px}.auth-layout{grid-template-columns:1fr;gap:12px;margin:0 auto 8vh}.intro{padding:12px 4px 8px}.intro h1{font-size:32px}.intro>p:last-child{font-size:13px}.auth-panel{padding:19px}.panel{padding:17px;border-radius:16px}.summary-grid{gap:7px}.summary-card{padding:11px}.summary-card span{font-size:10px}.summary-card strong{font-size:25px}.welcome-row{align-items:start;flex-direction:column}.user-chip{max-width:100%}.form-grid{grid-template-columns:1fr}.form-grid>*{grid-column:1}.tabs{margin-right:-3px}.section-heading h2{font-size:21px}.home-welcome{font-size:14px}.home-note{font-size:12px}}
+@media(max-width:680px){.shell{width:min(100% - 24px,560px);padding-top:12px}.topbar{margin-bottom:18px}.auth-layout{grid-template-columns:1fr;gap:12px;margin:0 auto 8vh}.intro{padding:12px 4px 8px}.intro h1{font-size:32px}.intro>p:last-child{font-size:13px}.auth-panel{padding:19px}.panel{padding:17px;border-radius:16px}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.summary-card{padding:11px}.summary-card span{font-size:10px}.summary-card strong{font-size:25px}.welcome-row{align-items:start;flex-direction:column}.user-chip{max-width:100%}.form-grid{grid-template-columns:1fr}.form-grid>*{grid-column:1}.tabs{margin-right:-3px}.section-heading h2{font-size:21px}.home-welcome{font-size:14px}.home-note{font-size:12px}}
 
 .profile-list{display:flex;flex-direction:column;gap:12px;margin-top:14px}
 .profile-card{border:1px solid #e7ded2;border-radius:14px;padding:14px;background:#fffaf3}
@@ -62,3 +62,13 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 @media(max-width:560px){.topbar-actions{gap:4px}.topbar-actions .quiet{font-size:12px;padding:8px 10px}.profile-dialog{padding:16px;border-radius:16px}.profile-dialog-head h2{font-size:19px}.profile-create-panel .form-grid{grid-template-columns:1fr}.profile-create-panel .form-grid>*{grid-column:1}}
 
 .home-highlight-group{margin:0 0 16px}.home-highlight-group:last-child{margin-bottom:0}.home-highlight-group h4{margin:0 0 7px;color:#66503e;font-size:14px}.home-highlight-group .list-item{padding:10px 0}.home-highlight-group .list-item>div{min-width:0}.home-highlight-group .list-item strong{overflow-wrap:anywhere}
+
+/* Shared household chores */
+.chore-item{align-items:center}
+.chore-status{display:inline-flex;align-items:center;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;background:#eee7dc;color:#6b5743;white-space:nowrap}
+.chore-status.in_progress{background:#e7edf5;color:#355777}
+.chore-status.done{background:#e7efe6;color:#355c3d}
+.chore-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chore-actions .mini-button{min-height:38px}
+@media(max-width:560px){.chore-item{align-items:flex-start;flex-direction:column}.chore-actions{width:100%;justify-content:flex-start}.chore-actions .mini-button{flex:1}}
+@media(min-width:681px){.summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
