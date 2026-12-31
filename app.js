@@ -12,10 +12,13 @@ let appointments = [];
 let members = [];
 let householdUsers = [];
 let profilePermissions = [];
-let inviteToken = new URLSearchParams(location.hash.slice(1)).get("invite") || localStorage.getItem("family-care-invite-token");
+const readStoredInvite = () => { try { return localStorage.getItem("family-care-invite-token"); } catch { return null; } };
+const storeInvite = (token) => { try { if(token) localStorage.setItem("family-care-invite-token",token); } catch {} };
+const clearStoredInvite = () => { try { clearStoredInvite(); } catch {} };
+let inviteToken = new URLSearchParams(location.hash.slice(1)).get("invite") || readStoredInvite();
 let invitationProcessing = false;
 let passwordRecovery = new URLSearchParams(location.hash.slice(1)).get("type")==="recovery";
-if(inviteToken) localStorage.setItem("family-care-invite-token",inviteToken);
+if(inviteToken) storeInvite(inviteToken);
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => $(id).classList.remove("hidden");
