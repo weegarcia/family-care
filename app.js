@@ -382,7 +382,7 @@ async function loadTasks(){
 }
 function taskOccursOn(task,dateValue){
   if(!task.recurrence_rule)return true;
-  const date=new Date(dateValue+"T12:00:00"),start=new Date(String(task.created_at).slice(0,10)+"T12:00:00");
+  const date=new Date(dateValue+"T12:00:00"),start=new Date(localDate(new Date(task.created_at))+"T12:00:00");
   if(date<start||(task.recurrence_until&&dateValue>task.recurrence_until))return false;
   const f=task.recurrence_rule.frequency;
   if(f==="daily")return true;
