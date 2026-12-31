@@ -53,7 +53,8 @@ $("password-reset-form").addEventListener("submit",async(e)=>{
     const {error}=await supabase.auth.updateUser({password});
     if(error)throw error;
     passwordRecovery=false;history.replaceState({},document.title,location.pathname+location.search);
-    e.target.reset();hide("password-reset-view");msg("auth-message","เปลี่ยนรหัสผ่านแล้ว",true);await boot();
+    e.target.reset();hide("password-reset-view");msg("auth-message","เปลี่ยนรหัสผ่านแล้ว",true);
+    if(inviteToken)await acceptInvitation();else await boot();
   }catch(err){msg("password-reset-message",err.message||"เปลี่ยนรหัสผ่านไม่สำเร็จ");}
   finally{button.disabled=false;}
 });
