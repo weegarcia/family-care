@@ -32,6 +32,8 @@
       </form>
     </section>
 
+    <section id="invite-view" class="panel setup-panel hidden"><p class="eyebrow">คำเชิญจากครอบครัว</p><h1>กำลังเข้าร่วมบ้าน</h1><p id="invite-message-status" class="message" aria-live="polite">กำลังตรวจสอบลิงก์…</p></section>
+
     <section id="setup-view" class="panel setup-panel hidden">
       <p class="eyebrow">เริ่มต้นใช้งาน</p>
       <h1>สร้างพื้นที่ครอบครัว</h1>
@@ -50,10 +52,10 @@
       </div>
       <nav class="tabs" aria-label="เมนูหลัก">
         <button class="tab active" data-tab="home">หน้าครอบครัว</button>
-        <button class="tab" data-tab="today">ดูแลคุณตา</button>
+        <button class="tab" data-tab="today">ดูแล</button>
         <button class="tab" data-tab="tasks">กิจวัตร</button>
         <button class="tab" data-tab="medicines">ข้อมูลยา</button>
-        <button class="tab" data-tab="appointments">นัดโรงพยาบาล</button>
+        <button class="tab" data-tab="appointments">นัดหมาย</button>
       </nav>
 
       <section id="tab-home" class="tab-panel">
@@ -61,16 +63,17 @@
         <p class="home-welcome">พื้นที่กลางของบ้าน ไว้ดูเรื่องสำคัญและช่วยกันดูแลกันในแต่ละวัน ♡</p>
         <div class="summary-grid">
           <article class="summary-card"><span>สมาชิกในบ้าน</span><strong id="member-total">—</strong></article>
-          <article class="summary-card"><span>งานดูแลวันนี้</span><strong id="home-task-total">0</strong></article>
+          <article class="summary-card"><span>รายการที่ต้องทำวันนี้</span><strong id="home-task-total">0</strong></article>
           <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="home-appointment-total">0</strong></article>
         </div>
         <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY MEMBERS</p><h3>สมาชิกในบ้าน</h3></div></div><div id="home-members" class="member-list"><p class="empty">กำลังโหลดสมาชิก…</p></div></div>
+        <div id="invite-panel" class="panel hidden"><div class="section-heading"><div><p class="eyebrow">FAMILY INVITE</p><h3>ชวนคนในบ้าน</h3></div></div><form id="invite-form" class="form-grid"><label>ชื่อที่จะแสดง<input id="invite-name" maxlength="80" placeholder="เช่น คุณพ่อ" required></label><label>รูปอวตาร<select id="invite-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option></select></label><button class="primary full" type="submit">สร้างลิงก์คำเชิญ</button><p id="invite-message" class="message full" aria-live="polite"></p></form><div id="invite-result" class="hidden"><label>ลิงก์คำเชิญ<input id="invite-url" readonly></label><button id="copy-invite" class="mini-button" type="button">คัดลอกลิงก์</button></div></div>
         <div class="panel"><div class="section-heading"><div><p class="eyebrow">TODAY</p><h3>เรื่องที่ควรรู้วันนี้</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้าดูแลคุณตา</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
         <p class="home-note">โน้ตครอบครัว งานบ้าน และปฏิทินส่วนกลาง จะเพิ่มในขั้นถัดไป โดยข้อมูลเดิมของงานดูแลและนัดโรงพยาบาลยังใช้ต่อได้</p>
       </section>
 
       <section id="tab-today" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>สิ่งที่ต้องดูแล</h2></div><span id="today-date" class="muted"></span></div>
+        <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>รายการที่ต้องทำ</h2></div><span id="today-date" class="muted"></span></div>
         <div class="summary-grid">
           <article class="summary-card"><span>งานที่บันทึกไว้วันนี้</span><strong id="task-total">0</strong></article>
           <article class="summary-card"><span>ทำเสร็จแล้ว</span><strong id="task-done">0</strong></article>
