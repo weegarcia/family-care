@@ -303,14 +303,24 @@ $("profile-form").addEventListener("submit",async(e)=>{
   finally{button.disabled=false;}
 });
 function renderHome(){
-  $("home-date").textContent=new Date().toLocaleDateString("th-TH",{dateStyle:"long"});
-  $("home-task-total").textContent=tasks.length;
+  const today=new Date();
+  $("home-date").textContent=today.toLocaleDateString("th-TH",{dateStyle:"long"});
+  $("home-task-total").textContent=tasks.filter(t=>t.todayLog?.status!=="done").length;
   $("home-appointment-total").textContent=appointments.length;
-  const pending=tasks.filter(t=>t.todayLog?.status!=="done").length;
-  const parts=[];
-  parts.push('<div class="list-item"><div><strong>งานดูแลวันนี้</strong><small>'+(pending?("ยังมีงานที่ต้องดูแล "+pending+" รายการ"):"ไม่มีงานค้างจากรายการที่บันทึกไว้")+'</small></div></div>');
-  parts.push('<div class="list-item"><div><strong>นัดหมาย</strong><small>'+(appointments.length?("มีนัดที่กำลังจะถึง "+appointments.length+" รายการ"):"ยังไม่มีนัดที่กำลังจะถึง")+'</small></div></div>');
-  $("home-highlights").innerHTML=parts.join("");
+  const upcomingTasks=tasks.filter(t=>t.todayLog?.status!=="done").slice(0,4);
+  const upcomingAppointments=appointments.slice(0,3);
+  const taskRows=upcomingTasks.map(t=>{
+    const owner=members.find(p=>p.id===t.subject_profile_id)?.display_name||"ไม่ระบุประวัติ";
+    const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
+    return '<div class="list-item"><div><strong>'+esc(t.title)+'</strong><small>'+esc(owner)+' · '+time+'</small></div><button type="button" class="mini-button" data-open-tab="today">ดูงาน</button></div>';
+  }).join("");
+  const appointmentRows=upcomingAppointments.map(a=>{
+    const owner=members.find(p=>p.id===a.subject_profile_id)?.display_name||"ไม่ระบุประวัติ";
+    return '<div class="list-item"><div><strong>'+esc(a.hospital_name||"นัดหมาย")+'</strong><small>'+esc(owner)+' · '+dateTime(a.appointment_at)+'</small></div><button type="button" class="mini-button" data-open-tab="appointments">ดูนัด</button></div>';
+  }).join("");
+  $("home-highlights").innerHTML=
+    '<div class="home-highlight-group"><h4>งานดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
+    '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>';
 }
 document.querySelectorAll("[data-open-tab]").forEach(btn=>btn.addEventListener("click",()=>{
   const target=btn.dataset.openTab;
@@ -370,7 +380,7 @@ $("task-form").addEventListener("submit",async(e)=>{
 });
 
 async function loadAppointments(){
-  const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").order("appointment_at",{ascending:true});
+  const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").gte("appointment_at",new Date().toISOString()).order("appointment_at",{ascending:true});
   if(error){msg("appointment-message",error.message);return;} appointments=data||[];
   const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"นัดหมาย")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${dateTime(a.appointment_at)} · ${esc(a.department||"ไม่ระบุแผนก")}${a.details?" · "+esc(a.details):""}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
   $("appointment-list").innerHTML=html;$("upcoming-appointments").innerHTML=html;
