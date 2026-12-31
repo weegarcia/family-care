@@ -35,3 +35,10 @@ If a Pages deployment stays queued, cancel that run from **Actions**, then push 
 - [Master project brief](docs/MASTER_PROJECT_BRIEF.md)
 - [Family access model](docs/FAMILY_MEMBER_ACCESS.md)
 - [Family access release test plan](docs/FAMILY_ACCESS_TEST_PLAN.md)
+
+## Family post-it notifications (in progress)
+- Family messages are readable by the household; only explicitly selected signed-in recipients can reply. The database enforces this with RLS.
+- Web Push uses a service worker and VAPID. It needs a VAPID public key in `app.js` and the matching private key plus subject in Supabase Edge Function secrets (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Never commit the private key.
+- The `family-push` Edge Function also requires `FAMILY_PUSH_CRON_SECRET` and the project's server-side Supabase service-role key. Deploy it only after setting these secrets securely.
+- Repeated reminders are scheduled every two hours while a recipient has not replied, with quiet hours 22:00–08:00 Asia/Bangkok. A Supabase Cron job still needs to invoke the function with `{ "mode": "reminders" }` and the configured `x-cron-secret`; this is not active until configured and verified.
+- Push delivery and background reminders are not considered live until VAPID secrets, Edge Function deployment, Cron scheduling, and real Android/iPhone device tests pass.
