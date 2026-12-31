@@ -72,3 +72,27 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .chore-actions .mini-button{min-height:38px}
 @media(max-width:560px){.chore-item{align-items:flex-start;flex-direction:column}.chore-actions{width:100%;justify-content:flex-start}.chore-actions .mini-button{flex:1}}
 @media(min-width:681px){.summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Family post-it board */
+.message-recipient-field{border:1px solid #e7ded2;border-radius:12px;padding:12px;margin:0 0 14px;min-width:0}
+.message-recipient-field legend{font-size:13px;font-weight:600;color:#5b5046;padding:0 6px}
+.message-recipient-list{display:flex;flex-wrap:wrap;gap:8px}
+.message-recipient{display:flex;align-items:center;gap:7px;border:1px solid #e4d9cc;background:#fffaf3;border-radius:999px;padding:7px 11px;font-size:12px;color:#5f5145}
+.message-recipient input{width:17px;height:17px;min-height:17px;accent-color:#806d62}
+.postit-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;align-items:start}
+.postit{padding:18px 17px 16px;border-radius:3px 3px 12px 3px;box-shadow:2px 5px 12px #392d241c;position:relative;transform:rotate(-.5deg);min-width:0;color:#514633}
+.postit:nth-child(even){transform:rotate(.7deg)}
+.postit-yellow{background:#fff0b8}.postit-pink{background:#f9dce3}.postit-green{background:#dff0e3}.postit-blue{background:#dcecf5}.postit-lilac{background:#e9e0f7}
+.postit-top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;font-weight:700;color:#76664f}
+.postit-top small{font-size:10px;font-weight:400}
+.postit h3{font-size:18px;margin:13px 0 8px;color:#44392d}
+.postit-body{font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}
+.postit-byline{border-top:1px dashed #8f7b5b66;padding-top:9px;font-size:11px;color:#75664f}
+.postit-readonly{display:block;margin-top:9px;font-size:11px;color:#75664f}
+.postit-replies{margin-top:12px;display:flex;flex-direction:column;gap:7px}
+.postit-reply{background:#ffffff70;border-radius:9px;padding:9px 10px}
+.postit-reply strong{font-size:11px}.postit-reply p{font-size:12px;line-height:1.6;white-space:pre-wrap;margin:3px 0}.postit-reply small{font-size:10px;color:#75664f}
+.postit-reply-form{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.postit-reply-form textarea{background:#ffffff9c;border-color:#9e8b6b66;min-height:60px}
+.postit-reply-form button{align-self:flex-end;background:#fffaf0}
+@media(max-width:620px){.postit-board{grid-template-columns:1fr;gap:13px}.postit{transform:none!important}.postit h3{font-size:17px}}
