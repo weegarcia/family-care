@@ -13,7 +13,8 @@ let members = [];
 let householdUsers = [];
 let profilePermissions = [];
 let canManageHousehold = false;
-let inviteToken = new URLSearchParams(location.hash.slice(1)).get("invite");
+let inviteToken = new URLSearchParams(location.hash.slice(1)).get("invite") || localStorage.getItem("family-care-invite-token");
+if(inviteToken) localStorage.setItem("family-care-invite-token",inviteToken);
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => $(id).classList.remove("hidden");
@@ -36,7 +37,7 @@ $("auth-form").addEventListener("submit",async(e)=>{
   $("auth-submit").disabled=true; msg("auth-message","กำลังดำเนินการ…");
   try {
     const redirectUrl = new URL(location.href);
-    if (inviteToken) redirectUrl.hash = "invite=" + encodeURIComponent(inviteToken);
+    redirectUrl.hash = "";
     const result = isSignup ? await supabase.auth.signUp({email,password,options:{emailRedirectTo:redirectUrl.toString()}}) : await supabase.auth.signInWithPassword({email,password});
     if(result.error) throw result.error;
     if(isSignup && !result.data.session){msg("auth-message","สมัครสมาชิกแล้ว กรุณาเปิดอีเมลเพื่อยืนยันบัญชี จากนั้นกลับมาเข้าสู่ระบบ",true);return;}
@@ -163,6 +164,7 @@ async function acceptInvitation(){
     const {error}=await supabase.rpc("claim_family_invite",{p_token:inviteToken});
     if(error) throw error;
     inviteToken=null;
+    localStorage.removeItem("family-care-invite-token");
     history.replaceState({},document.title,location.pathname+location.search);
     msg("auth-message","เข้าร่วมบ้านเรียบร้อยแล้ว",true);
     user=data.session.user;
@@ -196,14 +198,23 @@ async function loadMembers(){
     if(el.checked){const box=el.closest("[data-profile-permissions]");const view=box.querySelector('[data-view-user="'+el.dataset.manageUser+'"]');if(view)view.checked=true;}
   }));
   document.querySelectorAll("[data-save-permissions]").forEach(el=>el.addEventListener("click",()=>saveProfilePermissions(el.dataset.savePermissions,el)));
+  document.querySelectorAll("[data-rename-profile]").forEach(form=>form.addEventListener("submit",async(e)=>{
+    e.preventDefault();const profileId=form.dataset.renameProfile;const name=form.querySelector("[data-rename-value]").value.trim();
+    if(!name){msg("profile-message","ใส่ชื่อก่อนนะ");return;}
+    const {error}=await supabase.from("family_profiles").update({display_name:name}).eq("id",profileId);
+    if(error){msg("profile-message",error.message);return;}
+    msg("profile-message","เปลี่ยนชื่อแล้ว",true);await loadMembers();
+  }));
 }
 function profilePermissionHtml(profile){
   const perms=profilePermissions.filter(p=>p.profile_id===profile.id);
-  const controls=profile.canManage?'<details class="permission-settings"><summary>ตั้งค่าสิทธิ์</summary><label class="permission-all"><input type="checkbox" data-all-manage> ทุกคนในบ้านจัดการข้อมูลได้</label><div class="permission-list">'+householdUsers.map(u=>{
+  const allManage=householdUsers.length>0&&householdUsers.every(u=>perms.some(x=>x.member_user_id===u.user_id&&x.can_manage));
+  const controls=profile.canManage?'<details class="permission-settings"><summary>ตั้งค่าสิทธิ์</summary><label class="permission-all"><input type="checkbox" data-all-manage '+(allManage?'checked':'')+'> ทุกคนในบ้านจัดการข้อมูลได้</label><div class="permission-list">'+householdUsers.map(u=>{
     const p=perms.find(x=>x.member_user_id===u.user_id);
     return '<div class="permission-row"><strong>'+esc(u.display_name)+'</strong><label><input type="checkbox" data-view-user="'+u.user_id+'" '+(p?.can_view?'checked':'')+'> ดูข้อมูล</label><label><input type="checkbox" data-manage-user="'+u.user_id+'" '+(p?.can_manage?'checked':'')+'> จัดการ</label></div>';
   }).join("")+'</div><button type="button" class="mini-button" data-save-permissions="'+profile.id+'">บันทึกสิทธิ์</button></details>':'<small class="muted">สิทธิ์เข้าถึงตามที่ได้รับ</small>';
-  return '<article class="profile-card"><div class="member-row"><span class="member-avatar">☺</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+controls+'</article>';
+  const rename=profile.canManage?'<form class="profile-rename" data-rename-profile="'+profile.id+'"><input data-rename-value maxlength="80" value="'+esc(profile.display_name)+'" aria-label="ชื่อสมาชิก"><button type="submit" class="mini-button">เปลี่ยนชื่อ</button></form>':'';
+  return '<article class="profile-card" data-profile-permissions="'+profile.id+'"><div class="member-row"><span class="member-avatar">☺</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+controls+'</article>';
 }
 function populateProfileSelects(){
   const editable=members.filter(p=>p.canManage);
@@ -217,10 +228,17 @@ function populateProfileSelects(){
 async function saveProfilePermissions(profileId,button){
   const box=button.closest("[data-profile-permissions]");button.disabled=true;
   try{
-    for(const member of householdUsers){
-      const view=box.querySelector('[data-view-user="'+member.user_id+'"]')?.checked||false;
-      const manage=box.querySelector('[data-manage-user="'+member.user_id+'"]')?.checked||false;
-      const {error}=await supabase.rpc("set_family_profile_permission",{p_profile_id:profileId,p_member_user_id:member.user_id,p_can_view:view||manage,p_can_manage:manage});
+    const choices=householdUsers.map(member=>({
+      user_id:member.user_id,
+      view:box.querySelector('[data-view-user="'+member.user_id+'"]')?.checked||false,
+      manage:box.querySelector('[data-manage-user="'+member.user_id+'"]')?.checked||false
+    }));
+    for(const choice of choices.filter(x=>x.view||x.manage)){
+      const {error}=await supabase.rpc("set_family_profile_permission",{p_profile_id:profileId,p_member_user_id:choice.user_id,p_can_view:choice.view||choice.manage,p_can_manage:choice.manage});
+      if(error)throw error;
+    }
+    for(const choice of choices.filter(x=>!x.view&&!x.manage)){
+      const {error}=await supabase.rpc("set_family_profile_permission",{p_profile_id:profileId,p_member_user_id:choice.user_id,p_can_view:false,p_can_manage:false});
       if(error)throw error;
     }
     msg("profile-message","บันทึกสิทธิ์เรียบร้อยแล้ว",true);await loadMembers();
