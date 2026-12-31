@@ -8,7 +8,7 @@ Responsive web app MVP for a family care workspace.
 - Supabase JavaScript client pinned to `2.89.0`.
 - Browser uses only the Supabase publishable key; no service-role or secret key is included.
 - RLS is enabled on all current family data tables.
-- Supports sign-in/sign-up, create a household, add care tasks, record completion, add medication reference details, and add hospital appointments.
+- Supports sign-in/sign-up, create a household, add care tasks and recurring routines, record completion, register medications by family profile, track confirmed dose logs and remaining stock, and add appointments.
 
 ## Deployment setup
 1. In GitHub, open **Settings → Pages**.
@@ -24,7 +24,7 @@ If a Pages deployment stays queued, cancel that run from **Actions**, then push 
 - Medication instructions must be copied from a current label/prescription or confirmed with a clinician/pharmacist. This app does not infer dosage or timing and is not medical advice.
 - Family profiles, one-time invites for existing profiles, and per-profile view/manage permissions are implemented in the access-control release. Each person who uses the app must sign in with their own email/password account; people who do not use the app can remain profile-only.
 - Appointment-specific preparation checklist UI is not implemented yet, although its database tables exist.
-- Medication package photo upload and on-device OCR are not implemented yet.
+- Private medication package photo upload is implemented with per-profile Storage access rules. Automatic OCR/text extraction from medicine photos is not implemented yet; people must verify and enter the label details themselves.
 - Do not enter sensitive real-world care information until the release test plan has passed with separate household accounts and direct-API permission checks.
 
 ## Project documentation
