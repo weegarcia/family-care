@@ -35,3 +35,30 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .profile-invite{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
 .profile-invite>div{display:flex;gap:8px;align-items:center}
 .profile-invite input{min-width:0;min-height:38px;padding:8px 10px;font-size:11px}
+
+
+/* Clear task ownership and simple per-person filters */
+.task-filters{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.task-filter{border:1px solid #d9cfc2;border-radius:999px;background:#fffaf3;color:#66584b;padding:7px 13px;min-height:38px;font-size:12px}
+.task-filter.active{background:#66503e;border-color:#66503e;color:#fff}
+.task-list-item{align-items:center}
+.task-main{min-width:0;flex:1}
+.task-title-line{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.task-title-line>strong{font-size:14px}
+.task-owner{display:inline-flex;align-items:center;border-radius:999px;background:#e7efe6;color:#355c3d;padding:4px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.task-main>small{display:block;color:#81776d;font-size:11px;margin-top:5px;line-height:1.6}
+
+/* Header actions and accessible family profile dialog */
+.topbar-actions{display:flex;align-items:center;gap:6px}
+.topbar-actions .quiet{border:1px solid #ded4c8;border-radius:999px;background:#fffaf3;color:#5f4b3a;padding:9px 13px;min-height:42px;font-weight:600}
+.profile-dialog{width:min(680px,calc(100% - 24px));max-height:min(88dvh,850px);overflow:auto;border:1px solid #ded4c8;border-radius:20px;padding:22px;background:#fdfaf5;color:#302d29;box-shadow:0 22px 70px #24180f55}
+.profile-dialog::backdrop{background:#211a14a6;backdrop-filter:blur(3px)}
+.profile-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.profile-dialog-head h2{font-size:22px;margin:0;color:#392f28}
+.dialog-close{border:1px solid #d8cbbb;border-radius:10px;background:#fff;color:#554536;padding:9px 13px;min-height:42px}
+.dialog-intro{font-size:13px;color:#71665b;line-height:1.7;margin:12px 0 16px}
+.profile-create-panel{padding:16px;margin:0 0 12px;box-shadow:none}
+.profile-create-panel .form-grid{grid-template-columns:1fr 1fr}
+@media(max-width:560px){.topbar-actions{gap:4px}.topbar-actions .quiet{font-size:12px;padding:8px 10px}.profile-dialog{padding:16px;border-radius:16px}.profile-dialog-head h2{font-size:19px}.profile-create-panel .form-grid{grid-template-columns:1fr}.profile-create-panel .form-grid>*{grid-column:1}}
+
+.home-highlight-group{margin:0 0 16px}.home-highlight-group:last-child{margin-bottom:0}.home-highlight-group h4{margin:0 0 7px;color:#66503e;font-size:14px}.home-highlight-group .list-item{padding:10px 0}.home-highlight-group .list-item>div{min-width:0}.home-highlight-group .list-item strong{overflow-wrap:anywhere}

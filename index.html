@@ -13,7 +13,7 @@
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="./"><span class="brand-mark">♡</span><span>Family Care<small>ดูแลกันไป ทีละวัน</small></span></a>
-      <button id="signout" class="quiet hidden" type="button">ออกจากระบบ</button>
+      <div class="topbar-actions"><button id="profile-open" class="quiet hidden" type="button" aria-haspopup="dialog" aria-controls="profile-dialog">ประวัติสมาชิก</button><button id="signout" class="quiet hidden" type="button">ออกจากระบบ</button></div>
     </header>
 
     <section id="auth-view" class="auth-layout">
@@ -75,12 +75,9 @@
           <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="home-appointment-total">0</strong></article>
         </div>
         <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY MEMBERS</p><h3>สมาชิกในบ้าน</h3></div></div><div id="home-members" class="member-list"><p class="empty">กำลังโหลดสมาชิก…</p></div></div>
-        <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY PROFILES</p><h3>ประวัติสมาชิกในบ้าน</h3></div></div>
-          <form id="profile-form" class="form-grid"><label>ชื่อสมาชิก<input id="profile-name" maxlength="80" placeholder="เช่น ตา, แม่, พ่อ" required></label><label>รูปแทน<select id="profile-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option></select></label><button class="primary full" type="submit">สร้างประวัติสมาชิก</button><p id="profile-message" class="message full" aria-live="polite"></p></form>
-          <div id="profile-list" class="profile-list"></div>
-        </div>
+
         <div class="panel"><div class="section-heading"><div><p class="eyebrow">TODAY</p><h3>เรื่องที่ควรรู้วันนี้</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้ารายการที่ต้องทำ</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
-        <p class="home-note">โน้ตครอบครัว งานบ้าน และปฏิทินส่วนกลาง จะเพิ่มในขั้นถัดไป โดยข้อมูลเดิมของงานดูแลและนัดหมายยังใช้ต่อได้</p>
+        
       </section>
 
       <section id="tab-today" class="tab-panel hidden">
@@ -90,7 +87,7 @@
           <article class="summary-card"><span>ทำเสร็จแล้ว</span><strong id="task-done">0</strong></article>
           <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="appointment-total">0</strong></article>
         </div>
-        <div class="panel"><h3>งานวันนี้</h3><div id="today-tasks" class="stack-list"><p class="empty">ยังไม่มีงานที่บันทึกไว้</p></div></div>
+        <div class="panel"><h3>งานวันนี้</h3><div id="today-task-filters" class="task-filters" aria-label="กรองงานตามสมาชิก"></div><div id="today-tasks" class="stack-list"><p class="empty">ยังไม่มีงานที่บันทึกไว้</p></div></div>
         <div class="panel"><h3>นัดที่กำลังจะถึง</h3><div id="upcoming-appointments" class="stack-list"><p class="empty">ยังไม่มีนัด</p></div></div>
       </section>
 
@@ -106,7 +103,7 @@
           <button class="primary full" type="submit">เพิ่มงาน</button>
           <p id="task-message" class="message full" aria-live="polite"></p>
         </form>
-        <div class="panel"><h3>รายการงานที่ใช้อยู่</h3><div id="task-list" class="stack-list"></div></div>
+        <div class="panel"><h3>รายการงานที่ใช้อยู่</h3><div id="task-task-filters" class="task-filters" aria-label="กรองงานตามสมาชิก"></div><div id="task-list" class="stack-list"></div></div>
       </section>
 
       <section id="tab-medicines" class="tab-panel hidden">
@@ -145,6 +142,14 @@
         <div class="panel"><h3>รายการนัด</h3><div id="appointment-list" class="stack-list"></div></div>
       </section>
     </section>
+    <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-dialog-title">
+      <div class="profile-dialog-head"><div><p class="eyebrow">FAMILY PROFILES</p><h2 id="profile-dialog-title">ประวัติสมาชิกในบ้าน</h2></div><button id="profile-close" class="dialog-close" type="button" aria-label="ปิดหน้าต่าง">ปิด</button></div>
+      <p class="dialog-intro">เพิ่มประวัติและตั้งค่าว่าใครดูหรือจัดการข้อมูลของแต่ละคนได้</p>
+      <div class="panel profile-create-panel">
+        <form id="profile-form" class="form-grid"><label>ชื่อสมาชิก<input id="profile-name" maxlength="80" placeholder="เช่น ตา, แม่, พ่อ" required></label><label>รูปแทน<select id="profile-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option></select></label><button class="primary full" type="submit">สร้างประวัติสมาชิก</button><p id="profile-message" class="message full" aria-live="polite"></p></form>
+      </div>
+      <div id="profile-list" class="profile-list"></div>
+    </dialog>
     <footer>ข้อมูลนี้ใช้ร่วมกันเฉพาะสมาชิกครอบครัวที่ได้รับอนุญาต · Family Care</footer>
   </main>
   <script type="module" src="./app.js"></script>
