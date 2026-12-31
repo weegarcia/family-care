@@ -97,14 +97,14 @@
         <p class="home-welcome">มีเรื่องอะไรให้ช่วยทำหรือช่วยจัดการ ฝากไว้ตรงนี้ได้เลย ♡</p>
         <form id="household-chore-form" class="panel form-grid">
           <h3 class="full">ฝากรายการที่อยากให้ช่วย</h3>
-          <label>งานอะไร<input id="chore-title" maxlength="160" placeholder="เช่น ซื้อของ, โทรติดต่อ, ช่วยจัดของ" required></label>
+          <label>เรื่องอะไร<input id="chore-title" maxlength="160" placeholder="เช่น ซื้อของ, โทรติดต่อ, ช่วยจัดของ" required></label>
           <label>มอบหมายให้<select id="chore-assignee"><option value="">ยังไม่ระบุคน</option></select></label>
           <label>กำหนดวันและเวลา<input id="chore-due" type="datetime-local"></label>
           <label class="full">รายละเอียดเพิ่มเติม<textarea id="chore-details" rows="2" maxlength="2000" placeholder="รายละเอียดที่ช่วยให้ทำงานได้ง่ายขึ้น (ถ้ามี)"></textarea></label>
           <button class="primary full" type="submit">ฝากรายการ</button>
           <p id="chore-message" class="message full" aria-live="polite"></p>
         </form>
-        <div class="panel"><div class="section-heading"><h3>งานที่ต้องทำ</h3><span id="chore-open-total" class="muted">0 รายการ</span></div><div id="household-chore-list" class="stack-list"><p class="empty">กำลังโหลดงานบ้าน…</p></div></div>
+        <div class="panel"><div class="section-heading"><h3>รายการที่ยังต้องทำ</h3><span id="chore-open-total" class="muted">0 รายการ</span></div><div id="household-chore-list" class="stack-list"><p class="empty">กำลังโหลดงานบ้าน…</p></div></div>
         <div class="panel"><details id="chore-done-details"><summary class="fold-summary">รายการที่เสร็จแล้ว <span id="chore-done-total" class="muted">0 รายการ</span></summary><label class="history-date-label">ดูรายการของวันที่ <input id="chore-history-date" type="date"></label><div id="household-chore-done" class="stack-list"><p class="empty">ยังไม่มีรายการที่เสร็จแล้ว</p></div></details></div>
       </section>
 
