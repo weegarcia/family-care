@@ -637,13 +637,23 @@ $("appointment-form").addEventListener("submit",async(e)=>{
 });
 function parseMedicationSchedule(raw){
   const rows=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const dayMap={"จ.":0,"อ.":1,"พ.":2,"พฤ.":3,"ศ.":4,"ส.":5,"อา.":6};
   const schedule=[];
   for(const row of rows){
     const parts=row.split("|").map(x=>x.trim());
-    if(parts.length!==3||!/^([01]\d|2[0-3]):[0-5]\d$/.test(parts[0]))return {error:"รูปแบบตารางยาไม่ถูกต้อง ใช้ เวลา | จำนวน | หน่วย เช่น 08:00 | 1 | เม็ด"};
-    const amount=Number(parts[1]),unit=parts[2];
+    if(parts.length!==4||!/^([01]\d|2[0-3]):[0-5]\d$/.test(parts[1]))return {error:"รูปแบบตารางยาไม่ถูกต้อง ใช้ วัน | เวลา | จำนวน | หน่วย เช่น ทุกวัน | 08:00 | 1 | เม็ด"};
+    let days;
+    if(parts[0]==="ทุกวัน")days=[0,1,2,3,4,5,6];
+    else if(parts[0]==="จ.-ศ.")days=[0,1,2,3,4];
+    else if(parts[0]==="ส.-อา.")days=[5,6];
+    else{
+      const labels=parts[0].split(",").map(x=>x.trim());
+      if(!labels.length||labels.some(x=>!(x in dayMap)))return {error:"วันในตารางยาไม่ถูกต้อง ใช้ จ. อ. พ. พฤ. ศ. ส. อา."};
+      days=[...new Set(labels.map(x=>dayMap[x]))];
+    }
+    const amount=Number(parts[2]),unit=parts[3];
     if(!Number.isFinite(amount)||amount<=0||!unit)return {error:"จำนวนและหน่วยในตารางยาต้องระบุให้ถูกต้อง"};
-    schedule.push({time:parts[0],amount,unit});
+    schedule.push({days,time:parts[1],amount,unit});
   }
   return {schedule};
 }
@@ -653,15 +663,17 @@ function localDateTimeValue(date=new Date()){
 function medicationCardHtml(m){
   const owner=members.find(p=>p.id===m.subject_profile_id)?.display_name||"ไม่ทราบเจ้าของยา";
   const schedule=Array.isArray(m.schedule)?m.schedule:[];
-  const scheduleHtml=schedule.length?schedule.map(s=>'<span class="med-schedule-chip">'+esc(s.time)+' · '+esc(s.amount)+' '+esc(s.unit)+'</span>').join(""):'<span class="muted">ยังไม่ได้กำหนดตารางเวลา</span>';
-  const dailyAmount=schedule.filter(s=>s.unit===m.stock_unit).reduce((n,s)=>n+Number(s.amount||0),0);
+  const dayNames=["จ.","อ.","พ.","พฤ.","ศ.","ส.","อา."];
+  const scheduleHtml=schedule.length?schedule.map(s=>'<span class="med-schedule-chip">'+(s.days?.length===7?"ทุกวัน":(s.days||[]).map(d=>dayNames[d]).join(","))+' · '+esc(s.time)+' · '+esc(s.amount)+' '+esc(s.unit)+'</span>').join(""):'<span class="muted">ยังไม่ได้กำหนดตารางเวลา</span>';
   const consistentUnits=schedule.length>0&&schedule.every(s=>s.unit===m.stock_unit);
+  const dailyAmount=consistentUnits?schedule.reduce((n,s)=>n+Number(s.amount||0)*(s.days?.length||0)/7,0):0;
   const daysLeft=m.stock_quantity!==null&&m.stock_quantity!==undefined&&consistentUnits&&dailyAmount>0?Math.floor(Number(m.stock_quantity)/dailyAmount):null;
+  const runOutDate=daysLeft===null?null:new Date(Date.now()+daysLeft*86400000).toLocaleDateString("th-TH");
   const stockText=m.stock_quantity===null||m.stock_quantity===undefined?"ยังไม่ได้บันทึกจำนวนคงเหลือ":Number(m.stock_quantity)+" "+esc(m.stock_unit||"หน่วย");
   const low=m.stock_quantity!==null&&((m.low_stock_threshold!==null&&Number(m.stock_quantity)<=Number(m.low_stock_threshold))||Number(m.stock_quantity)===0);
   const logs=medicationLogs.filter(l=>l.medication_id===m.id).slice(0,5);
   const statusNames={taken:"กินแล้ว",not_taken:"ไม่ได้กิน",postponed:"เลื่อน",uncertain:"ไม่แน่ใจ"};
-  const logHtml=logs.length?logs.map(l=>'<div class="med-log-row"><span>'+dateTime(l.event_at)+'</span><strong>'+esc(statusNames[l.status]||l.status)+'</strong><small>'+(l.dose_amount?esc(l.dose_amount)+' '+esc(l.dose_unit||""):"ไม่ระบุจำนวน")+(l.note?" · "+esc(l.note):"")+'</small></div>').join(""):'<p class="empty">ยังไม่มีประวัติการกินยา</p>';
+  const logHtml=logs.length?logs.map(l=>{const actor=householdUsers.find(u=>u.user_id===l.recorded_by)?.display_name||"สมาชิก";return '<div class="med-log-row"><span>'+dateTime(l.event_at)+'</span><strong>'+esc(statusNames[l.status]||l.status)+'</strong><small>'+(l.dose_amount?esc(l.dose_amount)+' '+esc(l.dose_unit||""):"ไม่ระบุจำนวน")+(l.note?" · "+esc(l.note):"")+' · บันทึกโดย '+esc(actor)+'</small></div>';}).join(""):'<p class="empty">ยังไม่มีประวัติการกินยา</p>';
   return '<article class="medicine-card">'+(m.packageImageUrl?'<img class="medicine-package-image" src="'+esc(m.packageImageUrl)+'" alt="ภาพบรรจุภัณฑ์ยา">':"")+'<div class="medicine-card-head"><div><span class="med-owner">ของ '+esc(owner)+'</span><h3>'+esc(m.thai_name||m.english_name||m.generic_name||"ยังไม่ระบุชื่อยา")+'</h3><p>'+esc(m.english_name||"")+(m.generic_name?" · "+esc(m.generic_name):"")+'</p><small>'+esc(m.strength_and_form||"")+' · '+(m.verification_status==="verified"?"ตรวจสอบแล้ว":m.verification_status==="needs_review"?"ต้องตรวจทาน":"รอตรวจสอบ")+'</small></div><span class="med-stock-status '+(low?"low":"")+'">'+(Number(m.stock_quantity)===0&&m.stock_quantity!==null?"หมดแล้ว":low?"ใกล้หมด":"คงเหลือ")+'</span></div>'+
   '<div class="med-schedule">'+scheduleHtml+'</div><div class="med-stock"><div><small>จำนวนคงเหลือ</small><strong>'+stockText+'</strong></div><div><small>คาดว่าใช้ได้</small><strong>'+(daysLeft===null?"ยังคำนวณไม่ได้":daysLeft+" วัน")+'</strong></div></div>'+
   (m.expiry_date?'<small class="med-expiry">หมดอายุ '+new Date(m.expiry_date+"T12:00:00").toLocaleDateString("th-TH")+'</small>':"")+
@@ -699,8 +711,9 @@ $("medicine-form").addEventListener("submit",async(e)=>{
     const {error:uploadError}=await supabase.storage.from("medication-packages").upload(packageImagePath,imageFile,{contentType:imageFile.type,upsert:false});
     if(uploadError){msg("medicine-message","อัปโหลดภาพไม่สำเร็จ: "+uploadError.message);return;}
   }
-  const payload={household_id:householdId,subject_profile_id:subject,thai_name:$("med-thai").value.trim()||null,english_name:$("med-english").value.trim()||null,generic_name:$("med-generic").value.trim()||null,strength_and_form:$("med-strength").value.trim()||null,directions:$("med-directions").value.trim()||null,special_warnings:$("med-warnings").value.trim()||null,package_image_path:packageImagePath,schedule:parsed.schedule,stock_quantity:stockRaw===""?null:Number(stockRaw),stock_unit:stockRaw===""?null:stockUnit,low_stock_threshold:$("med-low-stock").value===""?null:Number($("med-low-stock").value),expiry_date:$("med-expiry").value||null,source_type:$("med-source").value,verification_status:$("med-verified").value,created_by:user.id};
+  const payload={household_id:householdId,subject_profile_id:subject,thai_name:$("med-thai").value.trim()||null,english_name:$("med-english").value.trim()||null,generic_name:$("med-generic").value.trim()||null,strength_and_form:$("med-strength").value.trim()||null,directions:$("med-directions").value.trim()||null,special_warnings:$("med-warnings").value.trim()||null,package_image_path:packageImagePath,schedule:parsed.schedule,stock_quantity:stockRaw===""?null:Number(stockRaw),stock_unit:stockRaw===""?null:stockUnit,low_stock_threshold:$("med-low-stock").value===""?null:Number($("med-low-stock").value),expiry_date:$("med-expiry").value||null,source_type:$("med-source").value,source_note:$("med-source-note").value.trim()||null,verification_status:$("med-verified").value,verified_by:$("med-verified").value==="verified"?user.id:null,verified_at:$("med-verified").value==="verified"?new Date().toISOString():null,created_by:user.id};
   if(!payload.thai_name&&!payload.english_name&&!payload.generic_name){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message","กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");return;}
+  if(payload.verification_status==="verified"&&!payload.directions){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message","ถ้าจะยืนยันว่าตรวจสอบแล้ว กรุณาบันทึกวิธีใช้ที่ตรวจจากฉลากหรือผู้เชี่ยวชาญก่อน");return;}
   const {error}=await supabase.from("medications").insert(payload);if(error){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message",error.message);return;}
   e.target.reset();closeCreateForm("medicine-form");msg("medicine-message","บันทึกทะเบียนยาแล้ว",true);await loadMedicines();
 });
