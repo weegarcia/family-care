@@ -751,3 +751,10 @@ for each row execute function private.audit_care_record();
 
 revoke all on public.family_profile_permissions from public, anon, authenticated;
 grant select on public.family_profile_permissions to authenticated;
+
+
+-- Profile identity fields are writable only through the profile manager policy;
+-- auth_user_id, household_id, creator, and timestamps cannot be reassigned by clients.
+revoke all on public.family_profiles from public, anon, authenticated;
+grant select on public.family_profiles to authenticated;
+grant update(display_name, avatar_key) on public.family_profiles to authenticated;
