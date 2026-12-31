@@ -3,6 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
 const SUPABASE_URL = "https://ytwaaghayvitoaxurkmu.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_LfAreVfAPuaJEg-v8saB5Q_nJBhT3hk";
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+// Set this to the public VAPID key paired with VAPID_PRIVATE_KEY in Supabase Edge Function secrets.
+const PUSH_VAPID_PUBLIC_KEY = "";
 let user = null;
 let householdId = null;
 let householdName = "";
@@ -10,6 +12,7 @@ let isSignup = false;
 let tasks = [];
 let appointments = [];
 let householdChores = [];
+let familyMessages = [];
 let members = [];
 let householdUsers = [];
 let profilePermissions = [];
@@ -105,6 +108,7 @@ async function boot(){
   if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
   if(!data){hide("app-view");show("setup-view");return;}
   householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
+  registerFamilyServiceWorker();
   $("household-title").textContent=householdName;
   hide("setup-view");show("app-view");show("profile-open");
   await refreshAll();
@@ -194,7 +198,7 @@ async function acceptInvitation(){
   }
 }
 
-async function refreshAll(){await loadMembers(); await Promise.all([loadTasks(),loadAppointments(),loadMedicines(),loadHouseholdChores()]); renderToday();}
+async function refreshAll(){await loadMembers(); await Promise.all([loadTasks(),loadAppointments(),loadMedicines(),loadHouseholdChores(),loadFamilyMessages()]); renderToday();}
 
 async function loadMembers(){
   const [profilesResult,usersResult,permissionsResult]=await Promise.all([
@@ -216,6 +220,7 @@ async function loadMembers(){
   $("profile-list").innerHTML=members.length?members.map(profilePermissionHtml).join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
   populateProfileSelects();
   renderTaskFilters();
+  renderMessageRecipientChoices();
   document.querySelectorAll("[data-all-manage]").forEach(el=>el.addEventListener("change",()=>{
     const box=el.closest("[data-profile-permissions]");
     box.querySelectorAll("[data-view-user],[data-manage-user]").forEach(input=>{input.checked=el.checked;});
@@ -459,6 +464,108 @@ document.addEventListener("click",async(event)=>{
   }catch(err){msg("chore-message",err.message||"เปลี่ยนสถานะไม่สำเร็จ");}
   finally{button.disabled=false;}
 });
+
+
+function registerFamilyServiceWorker(){
+  if("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(err=>console.warn("Service worker unavailable",err));
+}
+function base64UrlToBytes(value){
+  const padding="=".repeat((4-value.length%4)%4);
+  const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
+  const raw=atob(base64);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+}
+$("enable-push").addEventListener("click",async()=>{
+  const status=$("push-status"),button=$("enable-push");
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    status.textContent="อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับการแจ้งเตือนเว็บ";return;
+  }
+  if(!PUSH_VAPID_PUBLIC_KEY){
+    status.textContent="กำลังเตรียมกุญแจแจ้งเตือนอย่างปลอดภัย ยังเปิดใช้จริงไม่ได้ในตอนนี้";return;
+  }
+  button.disabled=true;
+  try{
+    const permission=await Notification.requestPermission();
+    if(permission!=="granted"){status.textContent="ยังไม่ได้อนุญาตการแจ้งเตือน เปิดได้จากการตั้งค่าเบราว์เซอร์";return;}
+    const registration=await navigator.serviceWorker.register("./service-worker.js");
+    const subscription=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(PUSH_VAPID_PUBLIC_KEY)});
+    const payload=subscription.toJSON();
+    const {error}=await supabase.from("family_push_subscriptions").upsert({
+      user_id:user.id,household_id:householdId,endpoint:payload.endpoint,
+      p256dh:payload.keys.p256dh,auth:payload.keys.auth,user_agent:navigator.userAgent
+    },{onConflict:"endpoint"});
+    if(error)throw error;
+    status.textContent="เปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว 💛";
+  }catch(err){status.textContent=err.message||"เปิดแจ้งเตือนไม่สำเร็จ";}
+  finally{button.disabled=false;}
+});
+
+function renderMessageRecipientChoices(){
+  const target=$("family-message-recipients");if(!target)return;
+  target.innerHTML=householdUsers.map(m=>'<label class="message-recipient"><input type="checkbox" value="'+m.user_id+'"><span>'+esc(m.display_name)+'</span></label>').join("")||'<p class="empty">ยังไม่มีคนอื่นในบ้านที่ใช้แอป</p>';
+}
+function familyMessagePostitHtml(message,recipients,replies){
+  const sender=householdUsers.find(m=>m.user_id===message.sender_user_id)?.display_name||"คนในบ้าน";
+  const colors=["postit-yellow","postit-pink","postit-green","postit-blue","postit-lilac"];
+  const color=colors[Math.abs([...message.id].reduce((n,c)=>n+c.charCodeAt(0),0))%colors.length];
+  const myRecipient=recipients.find(r=>r.recipient_user_id===user.id);
+  const canReply=!!myRecipient;
+  const replyRows=replies.map(r=>{
+    const name=householdUsers.find(m=>m.user_id===r.author_user_id)?.display_name||"คนในบ้าน";
+    return '<div class="postit-reply"><strong>'+esc(name)+'</strong><p>'+esc(r.body)+'</p><small>'+dateTime(r.created_at)+'</small></div>';
+  }).join("");
+  return '<article id="postit-'+message.id+'" class="postit '+color+'"><div class="postit-top"><span>'+(message.kind==="note"?"📝 โน้ต":"💌 ฝากข้อความ")+'</span><small>'+dateTime(message.created_at)+'</small></div><h3>'+esc(message.title)+'</h3><p class="postit-body">'+esc(message.body)+'</p><div class="postit-byline">จาก '+esc(sender)+' · '+(recipients.length?"ถึง "+esc(recipients.map(r=>householdUsers.find(m=>m.user_id===r.recipient_user_id)?.display_name||"คนในบ้าน").join(", ")):"อ่านได้ทุกคน")+'</div>'+
+    (replyRows?'<div class="postit-replies">'+replyRows+'</div>':'')+
+    (canReply?'<form class="postit-reply-form" data-reply-message="'+message.id+'"><textarea rows="2" maxlength="2000" placeholder="ตอบกลับโพสต์อิทนี้..." required></textarea><button class="mini-button" type="submit">ส่งคำตอบ</button></form>':(myRecipient?"":'<small class="postit-readonly">อ่านได้ทุกคนในบ้าน ♡</small>'))+
+    (myRecipient&&!myRecipient.read_at?'<small class="postit-readonly">📌 ข้อความนี้ส่งถึงเรา</small>':'')+'</article>';
+}
+async function loadFamilyMessages(){
+  const target=$("family-message-board");if(!target||!householdId)return;
+  const {data:messages,error}=await supabase.from("family_messages").select("*").eq("household_id",householdId).order("created_at",{ascending:false}).limit(60);
+  if(error){target.innerHTML='<p class="empty">โหลดโพสต์อิทไม่สำเร็จ: '+esc(error.message)+'</p>';return;}
+  familyMessages=messages||[];
+  if(!familyMessages.length){target.innerHTML='<p class="empty">ยังไม่มีโพสต์อิท แปะใบแรกให้คนในบ้านได้นะ 🌷</p>';return;}
+  const ids=familyMessages.map(m=>m.id);
+  const [recipientsResult,repliesResult]=await Promise.all([
+    supabase.from("family_message_recipients").select("*").in("message_id",ids),
+    supabase.from("family_message_replies").select("*").in("message_id",ids).order("created_at",{ascending:true})
+  ]);
+  if(recipientsResult.error||repliesResult.error){target.innerHTML='<p class="empty">โหลดรายละเอียดโพสต์อิทไม่สำเร็จ</p>';return;}
+  const recipients=recipientsResult.data||[],replies=repliesResult.data||[];
+  const unread=recipients.filter(r=>r.recipient_user_id===user.id&&!r.read_at);
+  for(const item of unread) await supabase.from("family_message_recipients").update({read_at:new Date().toISOString()}).eq("message_id",item.message_id).eq("recipient_user_id",user.id);
+  target.innerHTML=familyMessages.map(m=>familyMessagePostitHtml(m,recipients.filter(r=>r.message_id===m.id),replies.filter(r=>r.message_id===m.id))).join("");
+}
+$("family-message-form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const title=$("family-message-title").value.trim(),body=$("family-message-body").value.trim();
+  const selected=[...$("family-message-recipients").querySelectorAll("input:checked")].map(x=>x.value);
+  if(!title||!body){msg("family-message-status","ใส่หัวข้อและข้อความก่อนนะ");return;}
+  if(!selected.length){msg("family-message-status","เลือกคนที่ตอบกลับได้อย่างน้อย 1 คนก่อนนะ");return;}
+  const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
+  try{
+    const {data:message,error}=await supabase.from("family_messages").insert({household_id:householdId,kind:$("family-message-kind").value,title,body,sender_user_id:user.id}).select("*").single();
+    if(error)throw error;
+    const {error:recipientError}=await supabase.from("family_message_recipients").insert(selected.map(recipient_user_id=>({message_id:message.id,household_id:householdId,recipient_user_id})));
+    if(recipientError)throw recipientError;
+    e.target.reset();
+    const pushResult=await supabase.functions.invoke("family-push",{body:{mode:"message",message_id:message.id}});
+    msg("family-message-status",pushResult.error?"แปะโพสต์อิทแล้ว แต่การแจ้งเตือนยังไม่พร้อม 💛":"แปะโพสต์อิทแล้ว 💛",true);
+    await loadFamilyMessages();
+  }catch(err){msg("family-message-status",err.message||"ส่งโพสต์อิทไม่สำเร็จ");}
+  finally{button.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
+  const form=event.target.closest("[data-reply-message]");if(!form)return;
+  event.preventDefault();const body=form.querySelector("textarea").value.trim();if(!body)return;
+  const button=form.querySelector("button");button.disabled=true;
+  try{
+    const {error}=await supabase.from("family_message_replies").insert({message_id:form.dataset.replyMessage,household_id:householdId,author_user_id:user.id,body});
+    if(error)throw error;
+    await loadFamilyMessages();
+  }catch(err){alert(err.message||"ส่งคำตอบไม่สำเร็จ");}
+  finally{button.disabled=false;}
+});
+
 async function loadAppointments(){
   const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").gte("appointment_at",new Date().toISOString()).order("appointment_at",{ascending:true});
   if(error){msg("appointment-message",error.message);return;} appointments=data||[];
