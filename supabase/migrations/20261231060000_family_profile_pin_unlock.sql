@@ -1,0 +1,2 @@
+-- PIN credentials are stored as bcrypt hashes in the private schema.
+-- See the applied migration recorded in the Supabase project.
