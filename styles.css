@@ -111,3 +111,7 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .recurrence-field{border:1px solid #e7ded2;border-radius:12px;padding:12px;margin:0 0 14px}.recurrence-field legend{font-weight:700;font-size:13px;color:#5d4a39;padding:0 5px}
 .weekday-picker{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.weekday-picker label{display:flex;align-items:center;gap:4px;border:1px solid #e4d9cc;border-radius:9px;padding:7px 9px;background:#fffaf3}.weekday-picker input{width:16px;min-height:16px}
 .field-hint{display:block;color:#887b6d;font-size:11px;margin-top:4px}
+
+.postit-board{display:block}.postit-group{margin:0 0 18px}.postit-group>h3{font-size:15px;margin:0 0 10px;color:#5d4a39}.postit-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;align-items:start}.postit-archive{border-top:1px solid #e7ded2;padding-top:12px}.postit-archive>summary{font-size:14px}
+.task-done-details{border-top:1px solid #eee8df;margin-top:14px;padding-top:10px}
+@media(max-width:620px){.postit-group-grid{grid-template-columns:1fr;gap:13px}}
