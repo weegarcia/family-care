@@ -693,7 +693,7 @@ $("medicine-form").addEventListener("submit",async(e)=>{
   let packageImagePath=null;
   const imageFile=$("med-package-image").files[0];
   if(imageFile){
-    if(imageFile.size>5*1024*1024||!/^image\\/(jpeg|png|webp|heic)$/.test(imageFile.type)){msg("medicine-message","ภาพต้องเป็น JPG, PNG, WEBP หรือ HEIC และไม่เกิน 5 MB");return;}
+    if(imageFile.size>5*1024*1024||!["image/jpeg","image/png","image/webp","image/heic"].includes(imageFile.type)){msg("medicine-message","ภาพต้องเป็น JPG, PNG, WEBP หรือ HEIC และไม่เกิน 5 MB");return;}
     const ext=imageFile.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
     packageImagePath=householdId+"/"+subject+"/"+crypto.randomUUID()+"."+ext;
     const {error:uploadError}=await supabase.storage.from("medication-packages").upload(packageImagePath,imageFile,{contentType:imageFile.type,upsert:false});
