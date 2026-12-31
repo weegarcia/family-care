@@ -5,8 +5,8 @@
 - A family member who does not use the app or does not have a device can still have a profile. A logged-in caregiver creates and manages that person's profile.
 - A profile is the subject of care information. The signed-in account that creates or edits a record is the actor.
 - Care records are scoped to a subject profile. Basic family profile names are visible to household members; care information is visible only to people granted access to that profile.
-- Permission settings are per profile and per household account: no access, view only, or manage (manage always includes view). A profile's own linked account retains access to its own profile.
-- The profile creator initially receives manage access. They may grant access to selected household accounts or choose everyone in the household.
+- Permission settings are explicit per profile and per household account: no access, view only, or manage (manage always includes view). When a profile is linked to a login, that account receives an initial permission row that a profile manager can later change or revoke.
+- The profile creator initially receives manage access. They may grant access to selected household accounts or choose everyone in the household. The profile's linked account is not an exception to these settings.
 - The last manager cannot be removed. Permission changes are enforced in PostgreSQL RLS and secure RPCs, not only in the interface.
 - If a profile-only family member later wants to use the app, the caregiver creates a one-time invite for that existing profile. The person signs in with their own email/password account and claims the invite. The existing profile and care history are preserved.
 - No shared accounts, anonymous sign-in, or PIN-only authentication.
