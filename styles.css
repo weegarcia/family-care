@@ -62,3 +62,13 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 @media(max-width:560px){.topbar-actions{gap:4px}.topbar-actions .quiet{font-size:12px;padding:8px 10px}.profile-dialog{padding:16px;border-radius:16px}.profile-dialog-head h2{font-size:19px}.profile-create-panel .form-grid{grid-template-columns:1fr}.profile-create-panel .form-grid>*{grid-column:1}}
 
 .home-highlight-group{margin:0 0 16px}.home-highlight-group:last-child{margin-bottom:0}.home-highlight-group h4{margin:0 0 7px;color:#66503e;font-size:14px}.home-highlight-group .list-item{padding:10px 0}.home-highlight-group .list-item>div{min-width:0}.home-highlight-group .list-item strong{overflow-wrap:anywhere}
+
+/* Shared household chores */
+.chore-item{align-items:center}
+.chore-status{display:inline-flex;align-items:center;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;background:#eee7dc;color:#6b5743;white-space:nowrap}
+.chore-status.in_progress{background:#e7edf5;color:#355777}
+.chore-status.done{background:#e7efe6;color:#355c3d}
+.chore-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chore-actions .mini-button{min-height:38px}
+@media(max-width:560px){.chore-item{align-items:flex-start;flex-direction:column}.chore-actions{width:100%;justify-content:flex-start}.chore-actions .mini-button{flex:1}}
+@media(min-width:681px){.summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
