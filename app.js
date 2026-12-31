@@ -12,6 +12,7 @@ let appointments = [];
 let members = [];
 let householdUsers = [];
 let profilePermissions = [];
+const taskFilters = {today:"all",list:"all"};
 const readStoredInvite = () => { try { return localStorage.getItem("family-care-invite-token"); } catch { return null; } };
 const storeInvite = (token) => { try { if(token) localStorage.setItem("family-care-invite-token",token); } catch {} };
 const clearStoredInvite = () => { try { localStorage.removeItem("family-care-invite-token"); } catch {} };
@@ -210,6 +211,7 @@ async function loadMembers(){
   $("home-members").innerHTML=members.length?members.map(m=>'<div class="member-row"><span class="member-avatar" aria-hidden="true">'+(avatars[m.avatar_key]||"☺")+'</span><span><strong>'+esc(m.display_name)+'</strong></span></div>').join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
   $("profile-list").innerHTML=members.length?members.map(profilePermissionHtml).join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
   populateProfileSelects();
+  renderTaskFilters();
   document.querySelectorAll("[data-all-manage]").forEach(el=>el.addEventListener("change",()=>{
     const box=el.closest("[data-profile-permissions]");
     box.querySelectorAll("[data-view-user],[data-manage-user]").forEach(input=>{input.checked=el.checked;});
@@ -313,22 +315,44 @@ document.querySelectorAll("[data-open-tab]").forEach(btn=>btn.addEventListener("
   document.querySelectorAll(".tab-panel").forEach(x=>x.classList.add("hidden"));
   show("tab-"+target);
 }));
+function renderTaskFilters(){
+  const profiles=members.filter(p=>p.canView||p.canManage);
+  [{key:"today",id:"today-task-filters"},{key:"list",id:"task-task-filters"}].forEach(group=>{
+    const target=$(group.id);if(!target)return;
+    const options=[{id:"all",name:"ทั้งหมด"},...profiles.map(p=>({id:p.id,name:p.display_name}))];
+    target.innerHTML=options.map(option=>`<button type="button" class="task-filter ${taskFilters[group.key]===option.id?"active":""}" data-task-filter="${group.key}" data-profile-filter="${esc(option.id)}" aria-pressed="${taskFilters[group.key]===option.id}">${esc(option.name)}</button>`).join("");
+  });
+}
+document.addEventListener("click",event=>{
+  const button=event.target.closest("[data-task-filter]");if(!button)return;
+  const group=button.dataset.taskFilter,profile=button.dataset.profileFilter;
+  if(!(group in taskFilters))return;
+  taskFilters[group]=profile;renderTaskFilters();renderTaskLists();
+});
+function renderTaskLists(){
+  const draw=(group,id,emptyText)=>{
+    const target=$(id);if(!target)return;
+    const visible=tasks.filter(task=>taskFilters[group]==="all"||task.subject_profile_id===taskFilters[group]);
+    target.innerHTML=visible.length?visible.map(taskHtml).join(""):`<p class="empty">${emptyText}</p>`;
+  };
+  draw("list","task-list","ยังไม่มีงานของคนนี้");
+  draw("today","today-tasks","ยังไม่มีงานของคนนี้");
+  document.querySelectorAll("[data-done]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.done,"done")));
+  document.querySelectorAll("[data-pending]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.pending,"pending")));
+}
 async function loadTasks(){
   const {data,error}=await supabase.from("care_tasks").select("*").eq("household_id",householdId).eq("is_active",true).order("scheduled_time",{ascending:true,nullsFirst:false});
   if(error){msg("task-message",error.message);return;} tasks=data||[];
   const {data:logs}=await supabase.from("care_task_logs").select("*").eq("household_id",householdId).eq("task_date",localDate()).order("recorded_at",{ascending:false});
   const latest={}; for(const l of (logs||[])) if(!latest[l.task_id]) latest[l.task_id]=l;
   tasks=tasks.map(t=>({...t,todayLog:latest[t.id]}));
-  $("task-list").innerHTML=tasks.length?tasks.map(taskHtml).join(""):'<p class="empty">ยังไม่มีงาน กดเพิ่มงานที่ครอบครัวต้องการใช้จริงได้เลย</p>';
-  $("today-tasks").innerHTML=tasks.length?tasks.map(taskHtml).join(""):'<p class="empty">ยังไม่มีงานที่บันทึกไว้</p>';
-  document.querySelectorAll("[data-done]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.done,"done")));
-  document.querySelectorAll("[data-pending]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.pending,"pending")));
+  renderTaskLists();
 }
 function taskHtml(t){
   const status=t.todayLog?.status==="done"?"ทำแล้ว":t.todayLog?.status==="postponed"?"เลื่อน":t.todayLog?.status==="uncertain"?"ไม่แน่ใจ":"ยังไม่บันทึก";
   const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
   const subjectName=members.find(p=>p.id===t.subject_profile_id)?.display_name||(t.subject_profile_id?"ไม่ทราบชื่อ":"ประวัติเดิม");
-  return `<div class="list-item"><div><strong>${esc(t.title)}</strong><small>${esc(subjectName)} · ${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div>${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}</div></div>`;
+  return `<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>${esc(t.title)}</strong><span class="task-owner">ของ ${esc(subjectName)}</span></div><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div>${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}</div></div>`;
 }
 async function logTask(id,status){
   const {error}=await supabase.from("care_task_logs").insert({household_id:householdId,task_id:id,task_date:localDate(),status,completed_by:status==="done"?user.id:null,recorded_by:user.id});
