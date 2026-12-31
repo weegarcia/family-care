@@ -30,6 +30,9 @@ const dateTime = (v) => v ? new Date(v).toLocaleString("th-TH",{dateStyle:"mediu
 const esc = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const categoryNames = {meal:"อาหาร",medication:"ยา",hygiene:"เช็ดตัว / สุขอนามัย",bathroom:"ช่วยเข้าห้องน้ำ",shopping:"ซื้อของ",cooking:"ทำอาหาร",hospital_call:"ติดต่อโรงพยาบาล",other:"อื่น ๆ"};
 
+$("profile-open").addEventListener("click",()=>{$("profile-dialog").showModal();});
+$("profile-close").addEventListener("click",()=>$("profile-dialog").close());
+$("profile-dialog").addEventListener("click",event=>{if(event.target===$("profile-dialog"))$("profile-dialog").close();});
 function setAuthMode() {
   $("auth-heading").textContent = isSignup ? "สร้างบัญชีครอบครัว" : "เข้าสู่ระบบ";
   $("auth-submit").textContent = isSignup ? "สมัครสมาชิก" : "เข้าสู่ระบบ";
@@ -88,7 +91,7 @@ supabase.auth.onAuthStateChange((event,session)=>{
   else renderSignedOut();
 });
 
-function renderSignedOut(){hide("app-view");hide("setup-view");hide("password-reset-view");show("auth-view");hide("signout");}
+function renderSignedOut(){hide("app-view");hide("setup-view");hide("password-reset-view");show("auth-view");hide("signout");hide("profile-open");if($("profile-dialog").open)$("profile-dialog").close();}
 async function boot(){
   if(!user) return;
   if(user.is_anonymous){
@@ -102,7 +105,7 @@ async function boot(){
   if(!data){hide("app-view");show("setup-view");return;}
   householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
   $("household-title").textContent=householdName;
-  hide("setup-view");show("app-view");
+  hide("setup-view");show("app-view");show("profile-open");
   await refreshAll();
 }
 $("household-form").addEventListener("submit",async(e)=>{
