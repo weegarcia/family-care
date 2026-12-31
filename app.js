@@ -334,7 +334,7 @@ function renderHome(){
     return '<div class="list-item"><div><strong>'+esc(a.hospital_name||"นัดหมาย")+'</strong><small>'+esc(owner)+' · '+dateTime(a.appointment_at)+'</small></div><button type="button" class="mini-button" data-open-tab="appointments">ดูนัด</button></div>';
   }).join("");
   $("home-highlights").innerHTML=
-    '<div class="home-highlight-group"><h4>งานดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
+    '<div class="home-highlight-group"><h4>รายการดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>รายการที่ยังรอคนช่วย</h4>'+
       (householdChores.filter(c=>c.status!=="done").slice(0,4).map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+(c.due_at?dateTime(c.due_at):"ไม่กำหนดเวลา")+'</small></div><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>')+'</div>';
@@ -489,7 +489,7 @@ document.addEventListener("click",async(event)=>{
 
 async function markFamilyMessagesRead(){
   if(!user||!householdId)return;
-  const {error}=await supabase.from("family_message_recipients").update({read_at:new Date().toISOString()}).eq("recipient_user_id",user.id).is("read_at",null);
+  const {error}=await supabase.from("family_message_recipients").update({read_at:new Date().toISOString()}).eq("household_id",householdId).eq("recipient_user_id",user.id).is("read_at",null);
   if(!error)await loadFamilyMessages();
 }
 function registerFamilyServiceWorker(){
