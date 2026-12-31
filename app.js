@@ -11,6 +11,8 @@ let householdName = "";
 let isSignup = false;
 let tasks = [];
 let appointments = [];
+let medications = [];
+let medicationLogs = [];
 let householdChores = [];
 let familyMessages = [];
 let members = [];
@@ -36,8 +38,7 @@ const categoryNames = {meal:"อาหาร",medication:"ยา",hygiene:"เ�
 
 $("profile-open").addEventListener("click",()=>{$("profile-dialog").showModal();});
 $("profile-close").addEventListener("click",()=>$("profile-dialog").close());
-$("member-widget").addEventListener("click",()=>$("profile-dialog").showModal());
-document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",async()=>{if(btn.dataset.tab==="family-messages")await markFamilyMessagesRead();}));
+ document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",async()=>{if(btn.dataset.tab==="family-messages")await markFamilyMessagesRead();}));
 $("profile-dialog").addEventListener("click",event=>{if(event.target===$("profile-dialog"))$("profile-dialog").close();});
 function setAuthMode() {
   $("auth-heading").textContent = isSignup ? "สร้างบัญชีครอบครัว" : "เข้าสู่ระบบ";
@@ -210,15 +211,13 @@ async function loadMembers(){
   ]);
   if(profilesResult.error||usersResult.error||permissionsResult.error){
     msg("profile-message","โหลดข้อมูลสมาชิกหรือสิทธิ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
-    $("home-members").innerHTML='<p class="empty">โหลดข้อมูลไม่สำเร็จ</p>';return;
+    $("member-preview").innerHTML='<span class="muted">โหลดรายชื่อไม่สำเร็จ</span>';return;
   }
   members=profilesResult.data||[];
   householdUsers=(usersResult.data||[]).map(u=>({user_id:u.user_id,display_name:members.find(p=>p.auth_user_id===u.user_id)?.display_name||"สมาชิก"}));
   profilePermissions=permissionsResult.data||[];
   members=members.map(p=>({...p,canView:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_view),canManage:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_manage)}));
-  $("member-total").textContent=members.length;
-  const avatars={heart:"♡",flower:"🌷",sun:"☀️",star:"⭐",cat:"🐱",dog:"🐶",person:"☺"};
-  // Member names are intentionally shown only in the profile dialog.
+  $("member-preview").innerHTML=members.length?members.map(p=>'<span class="member-chip">'+esc(p.display_name)+'</span>').join(""):'<span class="muted">ยังไม่มีสมาชิก</span>';
   $("profile-list").innerHTML=members.length?members.map(profilePermissionHtml).join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
   populateProfileSelects();
   renderTaskFilters();
@@ -319,7 +318,8 @@ $("profile-form").addEventListener("submit",async(e)=>{
 function renderHome(){
   const today=new Date();
   $("home-date").textContent=today.toLocaleDateString("th-TH",{dateStyle:"long"});
-  $("home-task-total").textContent=tasks.filter(t=>t.todayLog?.status!=="done").length;
+  const doneCount=tasks.filter(t=>t.todayLog?.status==="done").length;
+  $("home-task-progress").textContent=doneCount+" / "+tasks.length;
   $("home-appointment-total").textContent=appointments.length;
   $("home-chores-total").textContent=householdChores.filter(c=>c.status!=="done").length;
   const upcomingTasks=tasks.filter(t=>t.todayLog?.status!=="done").slice(0,4);
@@ -339,20 +339,30 @@ function renderHome(){
     '<div class="home-highlight-group"><h4>รายการที่ยังรอคนช่วย</h4>'+
       (householdChores.filter(c=>c.status!=="done").slice(0,4).map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+(c.due_at?dateTime(c.due_at):"ไม่กำหนดเวลา")+'</small></div><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>')+'</div>';
 }
-document.addEventListener("click",event=>{
+document.addEventListener("click",async event=>{
   const btn=event.target.closest("[data-open-tab]");if(!btn)return;
   const target=btn.dataset.openTab;
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===target));
   document.querySelectorAll(".tab-panel").forEach(x=>x.classList.add("hidden"));
   show("tab-"+target);
+  if(target==="family-messages")await markFamilyMessagesRead();
+  const formId=btn.dataset.showForm;
+  if(formId){show(formId);document.querySelectorAll("[data-toggle-form]").forEach(b=>{if(b.dataset.toggleForm===formId)b.setAttribute("aria-expanded","true");});$(formId).scrollIntoView({behavior:"smooth",block:"start"});}
+  if(btn.closest(".quick-create"))btn.closest(".quick-create").open=false;
+});
+document.addEventListener("click",event=>{
+  const btn=event.target.closest("[data-toggle-form]");if(!btn)return;
+  const form=$(btn.dataset.toggleForm);if(!form)return;
+  const opening=form.classList.contains("hidden");
+  form.classList.toggle("hidden",!opening);
+  btn.setAttribute("aria-expanded",String(opening));
+  if(opening)form.scrollIntoView({behavior:"smooth",block:"start"});
 });
 function renderTaskFilters(){
   const profiles=members.filter(p=>p.canView||p.canManage);
-  [{key:"today",id:"today-task-filters"},{key:"list",id:"task-task-filters"}].forEach(group=>{
-    const target=$(group.id);if(!target)return;
-    const options=[{id:"all",name:"ทั้งหมด"},...profiles.map(p=>({id:p.id,name:p.display_name}))];
-    target.innerHTML=options.map(option=>`<button type="button" class="task-filter ${taskFilters[group.key]===option.id?"active":""}" data-task-filter="${group.key}" data-profile-filter="${esc(option.id)}" aria-pressed="${taskFilters[group.key]===option.id}">${esc(option.name)}</button>`).join("");
-  });
+  const target=$("today-task-filters");if(!target)return;
+  const options=[{id:"all",name:"ทั้งหมด"},...profiles.map(p=>({id:p.id,name:p.display_name}))];
+  target.innerHTML=options.map(option=>`<button type="button" class="task-filter ${taskFilters.today===option.id?"active":""}" data-task-filter="today" data-profile-filter="${esc(option.id)}" aria-pressed="${taskFilters.today===option.id}">${esc(option.name)}</button>`).join("");
 }
 document.addEventListener("click",event=>{
   const button=event.target.closest("[data-task-filter]");if(!button)return;
@@ -361,12 +371,10 @@ document.addEventListener("click",event=>{
   taskFilters[group]=profile;renderTaskFilters();renderTaskLists();
 });
 function renderTaskLists(){
-  const visible=tasks.filter(task=>taskFilters.list==="all"||task.subject_profile_id===taskFilters.list);
-  $("task-list").innerHTML=visible.length?visible.map(taskHtml).join(""):'<p class="empty">ยังไม่มีงานของคนนี้</p>';
-  const todayVisible=tasks.filter(task=>taskFilters.today==="all"||task.subject_profile_id===taskFilters.today);
-  const pending=todayVisible.filter(task=>task.todayLog?.status!=="done");
-  const done=todayVisible.filter(task=>task.todayLog?.status==="done");
-  $("today-tasks").innerHTML=pending.length?pending.map(taskHtml).join(""):'<p class="empty">วันนี้ไม่มีรายการที่ต้องทำแล้ว ♡</p>';
+  const visible=tasks.filter(task=>taskFilters.today==="all"||task.subject_profile_id===taskFilters.today);
+  const pending=visible.filter(task=>task.todayLog?.status!=="done");
+  const done=visible.filter(task=>task.todayLog?.status==="done");
+  $("task-list").innerHTML=pending.length?pending.map(taskHtml).join(""):'<p class="empty">วันนี้ไม่มีรายการที่ต้องทำแล้ว ♡</p>';
   $("today-task-done-total").textContent=done.length+" รายการ";
   $("today-task-done").innerHTML=done.length?done.map(taskHtml).join(""):'<p class="empty">วันนี้ยังไม่มีรายการที่เสร็จแล้ว</p>';
   document.querySelectorAll("[data-done]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.done,"done")));
@@ -410,7 +418,7 @@ $("task-form").addEventListener("submit",async(e)=>{
   if(repeat==="weekly"&&!weekdays.length){msg("task-message","เลือกวันที่ต้องการทำซ้ำก่อนนะ");return;}
   const payload={household_id:householdId,subject_profile_id:subject,title:$("task-title").value.trim(),category:$("task-category").value,scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,recurrence_rule:repeat==="none"?null:{frequency:repeat,weekdays},recurrence_until:$("task-repeat-until").value||null,created_by:user.id};
   const {error}=await supabase.from("care_tasks").insert(payload); if(error){msg("task-message",error.message);return;}
-  e.target.reset();msg("task-message","เพิ่มงานแล้ว",true);await loadTasks();renderToday();
+  e.target.reset();hide("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);await loadTasks();renderToday();
 });
 
 
@@ -464,8 +472,8 @@ $("household-chore-form").addEventListener("submit",async(e)=>{
   try{
     const {error}=await supabase.from("household_chores").insert(payload);
     if(error)throw error;
-    e.target.reset();
-    msg("chore-message","เพิ่มงานบ้านแล้ว",true);
+    e.target.reset();hide("household-chore-form");
+    msg("chore-message","เพิ่มรายการแล้ว",true);
     await loadHouseholdChores();
   }catch(err){msg("chore-message",err.message||"เพิ่มงานไม่สำเร็จ");}
   finally{button.disabled=false;}
@@ -593,7 +601,7 @@ $("family-message-form").addEventListener("submit",async e=>{
     if(error)throw error;
     const {error:recipientError}=await supabase.from("family_message_recipients").insert(selected.map(recipient_user_id=>({message_id:message.id,household_id:householdId,recipient_user_id})));
     if(recipientError)throw recipientError;
-    e.target.reset();
+    e.target.reset();hide("family-message-form");
     const pushResult=await supabase.functions.invoke("family-push",{body:{mode:"message",message_id:message.id}});
     msg("family-message-status",pushResult.error?"แปะโพสต์อิทแล้ว แต่การแจ้งเตือนยังไม่พร้อม 💛":"แปะโพสต์อิทแล้ว 💛",true);
     await loadFamilyMessages();
@@ -624,24 +632,87 @@ async function loadAppointments(){
 $("appointment-form").addEventListener("submit",async(e)=>{
   e.preventDefault();const subject=$("appt-profile").value;if(!subject){msg("appointment-message","เลือกประวัติสมาชิกก่อนนะ");return;}const payload={household_id:householdId,subject_profile_id:subject,hospital_name:$("appt-hospital").value.trim()||null,department:$("appt-department").value.trim()||null,appointment_at:new Date($("appt-date").value).toISOString(),details:$("appt-details").value.trim()||null,created_by:user.id};
   const {error}=await supabase.from("appointments").insert(payload);if(error){msg("appointment-message",error.message);return;}
-  e.target.reset();msg("appointment-message","บันทึกนัดแล้ว",true);await loadAppointments();renderToday();
+  e.target.reset();hide("appointment-form");msg("appointment-message","บันทึกนัดแล้ว",true);await loadAppointments();renderToday();
 });
+function parseMedicationSchedule(raw){
+  const rows=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const schedule=[];
+  for(const row of rows){
+    const parts=row.split("|").map(x=>x.trim());
+    if(parts.length!==3||!/^([01]\d|2[0-3]):[0-5]\d$/.test(parts[0]))return {error:"รูปแบบตารางยาไม่ถูกต้อง ใช้ เวลา | จำนวน | หน่วย เช่น 08:00 | 1 | เม็ด"};
+    const amount=Number(parts[1]),unit=parts[2];
+    if(!Number.isFinite(amount)||amount<=0||!unit)return {error:"จำนวนและหน่วยในตารางยาต้องระบุให้ถูกต้อง"};
+    schedule.push({time:parts[0],amount,unit});
+  }
+  return {schedule};
+}
+function localDateTimeValue(date=new Date()){
+  return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+function medicationCardHtml(m){
+  const owner=members.find(p=>p.id===m.subject_profile_id)?.display_name||"ไม่ทราบเจ้าของยา";
+  const schedule=Array.isArray(m.schedule)?m.schedule:[];
+  const scheduleHtml=schedule.length?schedule.map(s=>'<span class="med-schedule-chip">'+esc(s.time)+' · '+esc(s.amount)+' '+esc(s.unit)+'</span>').join(""):'<span class="muted">ยังไม่ได้กำหนดตารางเวลา</span>';
+  const dailyAmount=schedule.filter(s=>s.unit===m.stock_unit).reduce((n,s)=>n+Number(s.amount||0),0);
+  const daysLeft=m.stock_quantity!==null&&m.stock_quantity!==undefined&&dailyAmount>0?Math.floor(Number(m.stock_quantity)/dailyAmount):null;
+  const stockText=m.stock_quantity===null||m.stock_quantity===undefined?"ยังไม่ได้บันทึกจำนวนคงเหลือ":Number(m.stock_quantity)+" "+esc(m.stock_unit||"หน่วย");
+  const low=m.stock_quantity!==null&&m.low_stock_threshold!==null&&Number(m.stock_quantity)<=Number(m.low_stock_threshold);
+  const logs=medicationLogs.filter(l=>l.medication_id===m.id).slice(0,5);
+  const statusNames={taken:"กินแล้ว",not_taken:"ไม่ได้กิน",postponed:"เลื่อน",uncertain:"ไม่แน่ใจ"};
+  const logHtml=logs.length?logs.map(l=>'<div class="med-log-row"><span>'+dateTime(l.event_at)+'</span><strong>'+esc(statusNames[l.status]||l.status)+'</strong><small>'+(l.dose_amount?esc(l.dose_amount)+' '+esc(l.dose_unit||""):"ไม่ระบุจำนวน")+(l.note?" · "+esc(l.note):"")+'</small></div>').join(""):'<p class="empty">ยังไม่มีประวัติการกินยา</p>';
+  return '<article class="medicine-card"><div class="medicine-card-head"><div><span class="med-owner">ของ '+esc(owner)+'</span><h3>'+esc(m.thai_name||m.english_name||m.generic_name||"ยังไม่ระบุชื่อยา")+'</h3><p>'+esc(m.english_name||"")+(m.generic_name?" · "+esc(m.generic_name):"")+'</p><small>'+esc(m.strength_and_form||"")+' · '+(m.verification_status==="verified"?"ตรวจสอบแล้ว":m.verification_status==="needs_review"?"ต้องตรวจทาน":"รอตรวจสอบ")+'</small></div><span class="med-stock-status '+(low?"low":"")+'">'+(low?"ใกล้หมด":"คงเหลือ")+'</span></div>'+
+  '<div class="med-schedule">'+scheduleHtml+'</div><div class="med-stock"><div><small>จำนวนคงเหลือ</small><strong>'+stockText+'</strong></div><div><small>คาดว่าใช้ได้</small><strong>'+(daysLeft===null?"ยังคำนวณไม่ได้":daysLeft+" วัน")+'</strong></div></div>'+
+  (m.expiry_date?'<small class="med-expiry">หมดอายุ '+new Date(m.expiry_date+"T12:00:00").toLocaleDateString("th-TH")+'</small>':"")+
+  '<p class="med-directions">'+esc(m.directions||"ยังไม่มีวิธีใช้ที่ยืนยัน")+'</p>'+(m.special_warnings?'<p class="med-warning">คำเตือน: '+esc(m.special_warnings)+'</p>':"")+
+  '<details class="med-actions"><summary class="fold-summary">บันทึกการกินยา / ปรับจำนวนคงเหลือ</summary><form class="med-log-form" data-med-log="'+m.id+'"><h4>บันทึกการกินจริง</h4><label>วันที่และเวลาที่เกิดขึ้น<input type="datetime-local" name="event_at" value="'+localDateTimeValue()+'" required></label><label>สถานะ<select name="status"><option value="taken">กินแล้ว</option><option value="not_taken">ไม่ได้กิน</option><option value="postponed">เลื่อนเวลา</option><option value="uncertain">ไม่แน่ใจว่ากินหรือยัง</option></select></label><div class="med-log-dose"><label>จำนวนที่กิน<input name="dose_amount" type="number" min="0.001" step="0.001" value="'+(schedule[0]?.amount||"")+'"></label><label>หน่วย<input name="dose_unit" value="'+esc(m.stock_unit||schedule[0]?.unit||"")+'"></label></div><label>บันทึกเพิ่มเติม<input name="note" maxlength="500" placeholder="เช่น กินหลังอาหาร"></label><button type="submit" class="mini-button">บันทึกประวัติ</button></form><form class="med-stock-form" data-stock-adjust="'+m.id+'"><h4>ปรับจำนวนยาที่ตรวจนับได้</h4><label>จำนวนคงเหลือ<input name="stock_quantity" type="number" min="0" step="0.001" value="'+(m.stock_quantity??"")+'" required></label><button type="submit" class="mini-button">บันทึกจำนวน</button></form></details>'+
+  '<details class="med-history"><summary class="fold-summary">ประวัติการกินยา · '+logs.length+' รายการล่าสุด</summary>'+logHtml+'</details></article>';
+}
 async function loadMedicines(){
-  const {data,error}=await supabase.from("medications").select("*").eq("household_id",householdId).order("created_at",{ascending:false});
-  if(error){msg("medicine-message",error.message);return;}
-  $("medicine-list").innerHTML=(data||[]).length?data.map(m=>`<div class="list-item"><div><strong>${esc(m.thai_name||m.english_name||"ยังไม่ระบุชื่อยา")}</strong><small>${esc(members.find(p=>p.id===m.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${esc(m.english_name||"")} ${m.generic_name?"· "+esc(m.generic_name):""}<br>${esc(m.strength_and_form||"")} · สถานะ: ${m.verification_status==="verified"?"ตรวจสอบแล้ว":m.verification_status==="needs_review"?"ต้องตรวจทาน":"รอตรวจสอบ"}<br>${esc(m.directions||"ยังไม่มีวิธีใช้ที่ยืนยัน")}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีข้อมูลยา เพิ่มเฉพาะข้อมูลที่ตรวจสอบจากฉลากหรือผู้เชี่ยวชาญแล้ว</p>';
+  const [medResult,logResult]=await Promise.all([
+    supabase.from("medications").select("*").eq("household_id",householdId).order("created_at",{ascending:false}),
+    supabase.from("medication_logs").select("*").eq("household_id",householdId).order("event_at",{ascending:false}).limit(200)
+  ]);
+  if(medResult.error||logResult.error){msg("medicine-message","โหลดทะเบียนยาไม่สำเร็จ: "+(medResult.error||logResult.error).message);return;}
+  medications=medResult.data||[];medicationLogs=logResult.data||[];
+  $("medicine-list").innerHTML=medications.length?medications.map(medicationCardHtml).join(""):'<p class="empty">ยังไม่มีทะเบียนยา เพิ่มยาของแต่ละคนแยกตามประวัติสุขภาพได้เลย</p>';
 }
 $("medicine-form").addEventListener("submit",async(e)=>{
-  e.preventDefault();const subject=$("med-profile").value;if(!subject){msg("medicine-message","เลือกประวัติสมาชิกก่อนนะ");return;}const payload={household_id:householdId,subject_profile_id:subject,thai_name:$("med-thai").value.trim()||null,english_name:$("med-english").value.trim()||null,generic_name:$("med-generic").value.trim()||null,strength_and_form:$("med-strength").value.trim()||null,directions:$("med-directions").value.trim()||null,special_warnings:$("med-warnings").value.trim()||null,source_type:$("med-source").value,verification_status:$("med-verified").value,created_by:user.id};
+  e.preventDefault();
+  const subject=$("med-profile").value;if(!subject){msg("medicine-message","เลือกประวัติสมาชิกก่อนนะ");return;}
+  const parsed=parseMedicationSchedule($("med-schedule").value);if(parsed.error){msg("medicine-message",parsed.error);return;}
+  const stockRaw=$("med-stock").value,stockUnit=$("med-stock-unit").value.trim();
+  if(stockRaw!==""&&!stockUnit){msg("medicine-message","ระบุหน่วยนับของสต็อกด้วยนะ เช่น เม็ด หรือ ml");return;}
+  if(stockRaw!==""&&parsed.schedule.some(s=>s.unit!==stockUnit)){msg("medicine-message","หน่วยในตารางกินยาต้องตรงกับหน่วยสต็อก เพื่อคำนวณจำนวนคงเหลือได้ถูกต้อง");return;}
+  const payload={household_id:householdId,subject_profile_id:subject,thai_name:$("med-thai").value.trim()||null,english_name:$("med-english").value.trim()||null,generic_name:$("med-generic").value.trim()||null,strength_and_form:$("med-strength").value.trim()||null,directions:$("med-directions").value.trim()||null,special_warnings:$("med-warnings").value.trim()||null,schedule:parsed.schedule,stock_quantity:stockRaw===""?null:Number(stockRaw),stock_unit:stockRaw===""?null:stockUnit,low_stock_threshold:$("med-low-stock").value===""?null:Number($("med-low-stock").value),expiry_date:$("med-expiry").value||null,source_type:$("med-source").value,verification_status:$("med-verified").value,created_by:user.id};
   if(!payload.thai_name&&!payload.english_name&&!payload.generic_name){msg("medicine-message","กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");return;}
   const {error}=await supabase.from("medications").insert(payload);if(error){msg("medicine-message",error.message);return;}
-  e.target.reset();msg("medicine-message","บันทึกข้อมูลยาแล้ว",true);await loadMedicines();
+  e.target.reset();hide("medicine-form");msg("medicine-message","บันทึกทะเบียนยาแล้ว",true);await loadMedicines();
+});
+document.addEventListener("submit",async event=>{
+  const logForm=event.target.closest("[data-med-log]");
+  if(logForm){
+    event.preventDefault();const form=new FormData(logForm),status=form.get("status"),amountRaw=form.get("dose_amount"),unit=String(form.get("dose_unit")||"").trim();
+    if(status==="taken"&&(!amountRaw||Number(amountRaw)<=0||!unit)){alert("ถ้าบันทึกว่ากินแล้ว กรุณาระบุจำนวนและหน่วยที่กินจริง");return;}
+    const med=medications.find(m=>m.id===logForm.dataset.medLog);if(!med)return;
+    const {error}=await supabase.from("medication_logs").insert({household_id:householdId,medication_id:med.id,subject_profile_id:med.subject_profile_id,event_at:new Date(String(form.get("event_at"))).toISOString(),status,dose_amount:amountRaw&&Number(amountRaw)>0?Number(amountRaw):null,dose_unit:unit||null,note:String(form.get("note")||"").trim()||null,recorded_by:user.id});
+    if(error){alert("บันทึกประวัติไม่สำเร็จ: "+error.message);return;}
+    await loadMedicines();return;
+  }
+  const stockForm=event.target.closest("[data-stock-adjust]");
+  if(stockForm){
+    event.preventDefault();const med=medications.find(m=>m.id===stockForm.dataset.stockAdjust);if(!med)return;
+    const amount=Number(new FormData(stockForm).get("stock_quantity"));if(!Number.isFinite(amount)||amount<0)return;
+    const {error}=await supabase.from("medications").update({stock_quantity:amount,updated_by:user.id}).eq("id",med.id).eq("household_id",householdId);
+    if(error){alert("ปรับจำนวนยาไม่สำเร็จ: "+error.message);return;}
+    await loadMedicines();
+  }
 });
 function renderToday(){
   $("today-date").textContent=new Date().toLocaleDateString("th-TH",{dateStyle:"long"});
-  $("task-total").textContent=tasks.length;
-  $("task-done").textContent=tasks.filter(t=>t.todayLog?.status==="done").length;
-  $("appointment-total").textContent=appointments.length;
+  const done=tasks.filter(t=>t.todayLog?.status==="done").length;
+  const progress=done+" / "+tasks.length;
+  $("task-progress").textContent=progress;
+  $("home-task-progress").textContent=progress;
   renderHome();
 }
 supabase.auth.getSession().then(({data})=>{
