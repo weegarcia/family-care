@@ -214,6 +214,9 @@ async function loadMembers(){
   document.querySelectorAll("[data-manage-user]").forEach(el=>el.addEventListener("change",()=>{
     if(el.checked){const box=el.closest("[data-profile-permissions]");const view=box.querySelector('[data-view-user="'+el.dataset.manageUser+'"]');if(view)view.checked=true;}
   }));
+  document.querySelectorAll("[data-view-user]").forEach(el=>el.addEventListener("change",()=>{
+    if(!el.checked){const box=el.closest("[data-profile-permissions]");const manager=box.querySelector('[data-manage-user="'+el.dataset.viewUser+'"]');if(manager)manager.checked=false;}
+  }));
   document.querySelectorAll("[data-save-permissions]").forEach(el=>el.addEventListener("click",()=>saveProfilePermissions(el.dataset.savePermissions,el)));
   document.querySelectorAll("[data-rename-profile]").forEach(form=>form.addEventListener("submit",async(e)=>{
     e.preventDefault();const profileId=form.dataset.renameProfile;const name=form.querySelector("[data-rename-value]").value.trim();
