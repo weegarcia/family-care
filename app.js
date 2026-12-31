@@ -12,7 +12,6 @@ let appointments = [];
 let members = [];
 let householdUsers = [];
 let profilePermissions = [];
-let canManageHousehold = false;
 let inviteToken = new URLSearchParams(location.hash.slice(1)).get("invite") || localStorage.getItem("family-care-invite-token");
 let invitationProcessing = false;
 if(inviteToken) localStorage.setItem("family-care-invite-token",inviteToken);
@@ -70,8 +69,6 @@ async function boot(){
   if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
   if(!data){hide("app-view");show("setup-view");return;}
   householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
-  canManageHousehold=data.role==="owner";
-  $("invite-panel").classList.toggle("hidden",!canManageHousehold);
   $("household-title").textContent=householdName;
   hide("setup-view");show("app-view");
   await refreshAll();
@@ -128,28 +125,6 @@ document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>
   show("tab-"+btn.dataset.tab);
 }));
 
-$("invite-form").addEventListener("submit",async(e)=>{
-  e.preventDefault();
-  if(!canManageHousehold){msg("invite-message","ไม่สามารถสร้างคำเชิญได้");return;}
-  const name=$("invite-name").value.trim(), avatar=$("invite-avatar").value;
-  if(!name){msg("invite-message","ใส่ชื่อก่อนนะ");return;}
-  const button=e.submitter||$("invite-form").querySelector('button[type="submit"]');
-  button.disabled=true; msg("invite-message","กำลังสร้างลิงก์เชิญ…");
-  try{
-    const {data,error}=await supabase.rpc("create_family_invite",{p_household_id:householdId,p_display_name:name,p_avatar_key:avatar});
-    if(error) throw error;
-    const url=new URL(location.href); url.hash="invite="+encodeURIComponent(data.token);
-    $("invite-url").value=url.toString(); show("invite-result");
-    $("invite-name").value="";
-    msg("invite-message","สร้างลิงก์แล้ว · ใช้ได้ 7 วันและรับได้ครั้งเดียว",true);
-    await loadMembers();
-  }catch(err){msg("invite-message",err.message||"สร้างคำเชิญไม่สำเร็จ");}
-  finally{button.disabled=false;}
-});
-$("copy-invite").addEventListener("click",async()=>{
-  try{await navigator.clipboard.writeText($("invite-url").value);msg("invite-message","คัดลอกลิงก์แล้ว",true);}
-  catch{msg("invite-message","คัดลอกไม่สำเร็จ กรุณาคัดลอกลิงก์ด้วยตัวเอง");}
-});
 async function acceptInvitation(){
   if(invitationProcessing || !inviteToken) return;
   invitationProcessing=true;
@@ -216,6 +191,12 @@ async function loadMembers(){
     if(error){msg("profile-message",error.message);return;}
     msg("profile-message","เปลี่ยนชื่อแล้ว",true);await loadMembers();
   }));
+  document.querySelectorAll("[data-create-invite]").forEach(button=>button.addEventListener("click",()=>createProfileInvite(button.dataset.createInvite,button)));
+  document.querySelectorAll("[data-copy-profile-invite]").forEach(button=>button.addEventListener("click",async()=>{
+    const input=$("profile-invite-url-"+button.dataset.copyProfileInvite);
+    try{await navigator.clipboard.writeText(input.value);msg("profile-message","คัดลอกลิงก์แล้ว",true);}
+    catch{input.focus();input.select();msg("profile-message","เลือกคัดลอกลิงก์ได้เลย");}
+  }));
 }
 function profilePermissionHtml(profile){
   const perms=profilePermissions.filter(p=>p.profile_id===profile.id);
@@ -225,7 +206,8 @@ function profilePermissionHtml(profile){
     return '<div class="permission-row"><strong>'+esc(u.display_name)+'</strong><label><input type="checkbox" data-view-user="'+u.user_id+'" '+(p?.can_view?'checked':'')+'> ดูข้อมูล</label><label><input type="checkbox" data-manage-user="'+u.user_id+'" '+(p?.can_manage?'checked':'')+'> จัดการ</label></div>';
   }).join("")+'</div><button type="button" class="mini-button" data-save-permissions="'+profile.id+'">บันทึกสิทธิ์</button></details>':'<small class="muted">สิทธิ์เข้าถึงตามที่ได้รับ</small>';
   const rename=profile.canManage?'<form class="profile-rename" data-rename-profile="'+profile.id+'"><input data-rename-value maxlength="80" value="'+esc(profile.display_name)+'" aria-label="ชื่อสมาชิก"><button type="submit" class="mini-button">เปลี่ยนชื่อ</button></form>':'';
-  return '<article class="profile-card" data-profile-permissions="'+profile.id+'"><div class="member-row"><span class="member-avatar">☺</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+controls+'</article>';
+  const invite=profile.canManage&&!profile.auth_user_id?'<div class="profile-invite"><button type="button" class="mini-button" data-create-invite="'+profile.id+'">สร้างลิงก์ให้สมาชิกเข้าใช้</button><div id="profile-invite-'+profile.id+'" class="hidden"><input id="profile-invite-url-'+profile.id+'" readonly aria-label="ลิงก์เชื่อมบัญชี"><button type="button" class="mini-button" data-copy-profile-invite="'+profile.id+'">คัดลอกลิงก์</button></div></div>':'';
+  return '<article class="profile-card" data-profile-permissions="'+profile.id+'"><div class="member-row"><span class="member-avatar">☺</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+invite+controls+'</article>';
 }
 function populateProfileSelects(){
   const editable=members.filter(p=>p.canManage);
@@ -235,6 +217,17 @@ function populateProfileSelects(){
     select.innerHTML='<option value="">เลือกประวัติสมาชิก</option>'+editable.map(p=>'<option value="'+p.id+'">'+esc(p.display_name)+'</option>').join("");
     if(editable.some(p=>p.id===previous))select.value=previous;
   });
+}
+async function createProfileInvite(profileId,button){
+  button.disabled=true;
+  try{
+    const {data,error}=await supabase.rpc("create_family_profile_invite",{p_profile_id:profileId});
+    if(error)throw error;
+    const url=new URL(location.href);url.hash="invite="+encodeURIComponent(data.token);
+    const wrap=$("profile-invite-"+profileId);$("profile-invite-url-"+profileId).value=url.toString();show(wrap.id);
+    msg("profile-message","สร้างลิงก์เชื่อมบัญชีแล้ว · ใช้ได้ 7 วันและรับได้ครั้งเดียว",true);
+  }catch(err){msg("profile-message",err.message||"สร้างลิงก์ไม่สำเร็จ");}
+  finally{button.disabled=false;}
 }
 async function saveProfilePermissions(profileId,button){
   const box=button.closest("[data-profile-permissions]");button.disabled=true;
