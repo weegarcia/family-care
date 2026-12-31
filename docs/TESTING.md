@@ -1,107 +1,63 @@
-# Family Care — Verification Plan
+# Family Care — Verification Status and Release Plan
 
 Last reviewed: 2026-12-31  
-This plan defines checks to run before real family information is entered. A checklist item is not passed merely because it is documented.
+Use synthetic profiles and records only. Do not enter real medical information until the separate-account security tests pass.
 
-## Test environments and safety
+## Checks already performed
 
-- Use the existing Family Care project and repository only.
-- Prefer synthetic accounts and non-medical test data.
-- Do not create paid Supabase branches or external paid services.
-- Do not use real medication or care details in test fixtures.
-- Record the commit SHA, migration version, browser/device, and result for each test run.
+- [x] Confirmed correct repository and Supabase project.
+- [x] Applied the family profile, permission, subject, actor, audit, and RLS migrations to the existing project.
+- [x] Confirmed the migration versions are recorded.
+- [x] JavaScript parses successfully.
+- [x] All static DOM IDs referenced by the app exist; no duplicate IDs.
+- [x] Confirmed no frontend anonymous sign-in call or PIN screen/handler remains.
+- [x] Confirmed public onboarding/profile/permission RPCs are executable by authenticated users and not anon.
+- [x] Simulated a permanent account and verified explicit profile view/manage permission.
+- [x] Simulated an anonymous JWT claim and verified profile/care table reads return zero rows.
+- [x] Tested create-profile, care-task, task-log, actor stamping, subject inheritance, and audit rows in a rolled-back transaction.
+- [x] Tested that the last manager cannot be removed.
+- [x] Tested existing-profile invitation creation and token shape in a rolled-back transaction.
+- [x] Removed all test records and confirmed care/audit tables remain empty.
+- [ ] Merge and verify the live GitHub Pages deployment.
+- [ ] Complete two-account tests on real devices.
 
-## Current baseline
+## Authentication
+- [ ] Sign up with a new email and password; verify email confirmation.
+- [ ] Sign in/out and refresh on a personal device.
+- [ ] Sign in on a second device/browser with the same account.
+- [ ] Request password reset and set a new password from the email link.
+- [ ] Open an invite while signed out; sign up/sign in; confirm invite survives email verification.
+- [ ] Verify a single-use invite cannot be replayed and expires after seven days.
 
-- [x] Confirmed repository and default branch.
-- [x] Confirmed the current frontend files and Supabase JS version.
-- [x] Confirmed eight public tables and RLS enabled on each.
-- [x] Confirmed three existing migrations.
-- [x] Confirmed the current policy definitions in `pg_policies`.
-- [x] Confirmed there are no current rows in the eight public tables.
-- [x] Confirmed no Storage buckets are currently listed.
-- [ ] Complete full source review and automated/manual baseline tests.
-- [ ] Verify live GitHub Pages content after successful deployment.
+## Family profiles and permissions
+- [ ] Create a profile for a person with no device and no Auth account.
+- [ ] Rename the profile.
+- [ ] Grant a second account view-only; verify it can read but cannot write.
+- [ ] Grant manage access; verify it can read and write.
+- [ ] Select everyone in the household; verify all app accounts receive the chosen access.
+- [ ] Revoke one account's access; verify direct REST reads and writes are denied.
+- [ ] Verify a profile's linked account is subject to the same explicit permissions.
+- [ ] Verify the last manager cannot be removed.
+- [ ] Link a new login to an existing profile; verify the profile ID and care history are preserved.
+- [ ] Verify household creator does not automatically gain access to unrelated profiles.
+- [ ] Verify cross-household access is rejected.
 
-## Authentication and household onboarding
+## Care data and audit
+- [ ] Create tasks, medications, and appointments for different profiles.
+- [ ] Confirm each record stores the correct subject.
+- [ ] Confirm child logs/preparations inherit the parent's subject.
+- [ ] Confirm creator/recorder/updater IDs are stamped by the database.
+- [ ] Update/delete records and confirm audit entries include actor, subject, action, and snapshots.
+- [ ] Verify a user without access cannot read care rows or audit history through direct API requests.
+- [ ] Verify legacy records remain unassigned and are not attributed by inference.
 
-- [ ] Sign up with a new synthetic account and confirm email.
-- [ ] Sign in/out and refresh session without duplicate boot/data requests.
-- [ ] Create one household; verify exactly one owner membership.
-- [ ] Invite a second synthetic account into the intended household.
-- [ ] Reject expired, malformed, replayed, and wrong-household invite attempts.
-- [ ] Verify membership is not duplicated on retries.
-- [ ] Verify household selection behavior is explicit if multiple memberships are supported.
-
-## Household isolation and authorization
-
-Use two synthetic households (A and B) and accounts with owner, caregiver, and viewer roles.
-
-- [ ] Household A cannot select Household B records.
-- [ ] Household A cannot insert/update/delete Household B records.
-- [ ] Child records cannot reference a parent from another household.
-- [ ] Viewer cannot create/update/delete protected records.
-- [ ] Caregiver and owner permissions match the approved policy matrix.
-- [ ] A member cannot change their own role or promote themselves.
-- [ ] Test direct Supabase API calls, not only visible UI controls.
-
-## Family workspace
-
-- [ ] Family Home shows concise overview and no duplicated source records.
-- [ ] Notes can be created, edited, pinned, and deleted by permitted members.
-- [ ] Family tasks can be assigned, acknowledged, started, and completed.
-- [ ] Task history stores actor and timestamp.
-- [ ] Family calendar supports household events.
-- [ ] Hospital appointments appear from the existing appointments source without duplicate records.
-- [ ] Message is readable by household members.
-- [ ] Only selected recipients can reply, including direct API attempts.
-- [ ] Notifications are per recipient; reading one does not affect another.
-
-## Family Care and medication safety
-
-- [ ] Care task completion is recorded with actor and timestamp.
-- [ ] Duplicate submissions do not create duplicate completion records.
-- [ ] Appointment preparation is based only on a clinician/hospital instruction source.
-- [ ] Medication directions cannot be saved as verified without a recorded source/review.
-- [ ] OCR output is treated as draft and requires human review.
-- [ ] Medication log statuses distinguish taken, not taken, delayed, and unsure.
-- [ ] Missing logs are not interpreted as proof that a dose was missed.
-
-## Medication inventory
-
-- [ ] Receive stock into a specific batch and unit.
-- [ ] Separate batches preserve different expiry dates.
-- [ ] Actual confirmed consumption creates one stock movement.
-- [ ] Reminder display alone does not deduct stock.
-- [ ] Duplicate submit/retry cannot double-deduct.
-- [ ] Manual stock correction requires a reason and is auditable.
-- [ ] Expired batches are excluded from usable quantity.
-- [ ] Days remaining and refill date appear only when calculation inputs are reliable.
-- [ ] PRN/irregular medicines do not show false precision.
-- [ ] Only current verified alternatives are shown; no automatic switching.
-
-## Accessibility and responsive UX
-
-Test on a real iPhone-sized viewport and desktop, including text zoom/scaling.
-
-- [ ] Thai text remains readable at enlarged system/browser text sizes.
-- [ ] Contrast is checked against WCAG guidance; do not rely on color alone.
-- [ ] Touch targets are comfortably large and sufficiently spaced.
-- [ ] Keyboard focus is visible and navigation works without a pointer.
-- [ ] Inputs and controls have accessible labels.
-- [ ] Screen-reader reading order and status announcements are sensible.
-- [ ] Long Thai names, notes, and error messages wrap without clipping.
-- [ ] Empty, loading, success, error, and offline states are understandable.
-- [ ] Mother can complete common tasks without needing technical explanation.
-
-## Deployment
-
-- [ ] GitHub Actions run completes successfully.
-- [ ] GitHub Pages URL returns the latest intended commit.
-- [ ] Supabase Auth Site URL and Redirect URLs match the Pages URL.
-- [ ] Login, refresh, sign-out, and authenticated data load work on mobile Safari.
-- [ ] No secrets or service-role keys are exposed in deployed assets.
+## Mobile and usability
+- [ ] Test on iPhone Safari and a desktop browser.
+- [ ] Verify login, password reset, invite acceptance, and household refresh.
+- [ ] Verify profile creation and permission controls fit the mobile viewport.
+- [ ] Verify all buttons are readable, accessible, and large enough to tap.
+- [ ] Verify Thai names and long text wrap without clipping.
 
 ## Release rule
 
-Do not call the app production-ready or invite the family to enter real sensitive information until all P0 security checks and the relevant end-to-end flows have passed. Record failures as issues and fix them before marking the checklist complete.
+The database schema and RLS are deployed, but the application is not yet fully production-validated until the live Pages deployment and two-account/mobile tests pass. Do not enter real care/medication data before that gate.

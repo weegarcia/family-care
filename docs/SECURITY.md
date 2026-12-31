@@ -1,66 +1,59 @@
-# Family Care — Security Baseline
+# Family Care — Live Security Baseline
 
 Last reviewed: 2026-12-31  
-Scope: first-pass review of live Supabase policies and current frontend. No security changes were applied during this review.
+Project: existing Family Care Supabase project, Singapore region.
 
-## Current confirmed controls
+## Authentication model
 
-- RLS is enabled on all eight existing public tables.
-- Household membership is represented by `household_members` with roles `owner`, `caregiver`, and `viewer`.
-- Private helper functions exist: `private.is_household_member(uuid)` and `private.is_household_owner(uuid)`.
-- The browser frontend uses a Supabase publishable key. A service-role key must never be shipped to the browser.
-- Supabase Security Advisor returned no lints at the time of the first-pass audit. This does not prove the application is secure; application-specific authorization and relational integrity still require tests.
+- Every person who actually uses the app signs in with their own email/password account.
+- A person who does not use the app or has no device can remain a profile-only family member.
+- Anonymous sign-in is not used by the frontend. Database authorization rejects anonymous users by checking `auth.users.is_anonymous`; restrictive RLS policies also check the JWT `is_anonymous` claim.
+- Password reset is supported through Supabase Auth email recovery.
+- No shared account and no PIN-only login.
 
-## Current policy observations
+## Profile and care access
 
-- `households`: members can select; creators can insert; owners can update.
-- `household_members`: members can select; authorized owner/creator insertion; owners can update/delete.
-- `care_tasks`, `care_task_logs`, `appointments`, `appointment_preparations`, `medications`, and `medication_logs`: current policies allow any household member to manage rows when `private.is_household_member(household_id)` is true.
+- Basic family profile names are visible to household members.
+- Care information is scoped by `subject_profile_id`.
+- `family_profile_permissions` stores explicit per-profile, per-account access:
+  - no access;
+  - view only;
+  - manage (includes view).
+- The profile creator initially receives manage access. The manager can grant selected app accounts or everyone in the household.
+- A linked account is not exempt from the permission settings. Its access is represented by a permission row and can be changed by a profile manager.
+- The last manager cannot be removed.
+- The household creator does not automatically gain access to unrelated profiles.
+- Access checks are enforced by RLS and private SECURITY DEFINER functions, not by the interface alone.
 
-This is broader than a future owner/caregiver/viewer permission model. Do not assume the role label currently restricts actions on those six tables.
+## Care data integrity and audit
 
-## Priority findings before real family data
+- `subject_profile_id` exists on care tasks, task logs, appointments, appointment preparations, medications, and medication logs.
+- Composite household/profile foreign keys prevent a record from referring to a profile in another household.
+- Child logs/preparations inherit their subject profile from the parent; composite parent references keep the relationship aligned.
+- Database triggers stamp the actual creator/recorder/updater using `auth.uid()`.
+- `family_care_audit` stores actor, subject, action, timestamp, and before/after snapshots.
+- Existing unassigned care rows are not automatically attributed to a person. Legacy rows remain unassigned and are editable only by their creator or household owner.
 
-### P0 — household relationship integrity
+## Live verification performed
 
-A child row can carry a household ID that differs from the household of its referenced parent unless the database prevents it. Add and test composite household-aware foreign keys or equivalent database constraints for care task logs, medication logs, and appointment preparations.
+- Confirmed RLS is enabled on the 11 public household/profile/care tables.
+- Confirmed private invite table RLS is enabled and direct access is denied.
+- Confirmed public onboarding/profile/permission RPCs are executable by authenticated users and not by anon.
+- Simulated a permanent account: it can read its permitted profile and has manage permission.
+- Simulated an anonymous JWT claim: profile and care table reads returned zero rows.
+- Created a test profile, care task, and task log in a rolled-back test; confirmed subject IDs, actor IDs, and two audit entries.
+- Confirmed the last-manager guard rejects removing the only manager.
+- Tested invite creation and token format in a rolled-back transaction.
+- Removed all test records; current project contains one household, one app account, one profile, and one permission row. No care/medication records or audit rows remain.
+- Full two-account/browser tests are still pending.
 
-### P0 — role-specific access
+## Security Advisor findings and cost-aware decisions
 
-Define a small, understandable policy matrix for owner, caregiver, and viewer. At minimum, viewer must not be able to create/update/delete care or medication records unless explicitly intended. Test both UI and direct API calls. RLS is the enforcement layer; hiding buttons is not enough.
+Two warnings remain in Supabase Security Advisor:
 
-### P1 — safe membership onboarding
+1. **Anonymous Access Policies** — the project-level Anonymous Sign-Ins provider is still enabled. Supabase anonymous users share the `authenticated` database role. The app does not create anonymous sessions, and restrictive JWT policies plus the database `is_anonymous` check reject them; a direct SQL test confirmed no profile/care rows are returned for an anonymous claim. The available Supabase connection does not expose the Auth provider toggle. To clear the advisor warning, turn off **Allow anonymous sign-ins** in Supabase Dashboard → Authentication → Sign In / Providers. This is a free setting change.
+2. **Leaked Password Protection Disabled** — Supabase documents this protection as available on the Pro plan and above. We are not upgrading or adding cost. The app enforces an eight-character minimum in its forms, but the project-level leaked-password check remains disabled.
 
-Implement a secure invitation/join flow for the existing household. Invitation tokens should be unguessable, stored hashed, expire, be bound to the intended household, and be accepted atomically. A new account must not be able to join arbitrary households by submitting a household ID. Protect against replay and duplicate membership.
+## Release gate
 
-### P1 — message reply authorization
-
-All household members may read a family message, but only its explicitly selected recipients may reply. Enforce recipient authorization in RLS or a secure database function and test direct API attempts by non-recipients. Per-member notifications/read states must be isolated.
-
-### P1 — medication stock auditability
-
-Do not decrement stock on reminder creation or reminder display. Record actual intake or confirmed dispensing as an idempotent stock movement with actor, timestamp, quantity, batch, and reason. Preserve correction history.
-
-## Additional security rules
-
-- Never use user-editable auth metadata for authorization decisions.
-- Every update policy must constrain both the old row (`USING`) and new row (`WITH CHECK`).
-- Keep security-definer functions in a private schema, with a fixed safe search path and explicit authorization checks.
-- Protect Storage objects with policies scoped to household membership; do not make medication package photos public by default.
-- Do not expose secrets, service-role keys, personal health data, or invitation tokens in logs or client error messages.
-- Keep medical information minimal and source-attributed. Never infer medication directions or approve substitutions automatically.
-- Use HTTPS and avoid putting sensitive data in URL query strings.
-
-## Verification checklist
-
-- [ ] Household A cannot read or mutate Household B data through UI or direct API.
-- [ ] Child records cannot reference a parent in another household.
-- [ ] Viewer cannot perform caregiver/owner actions.
-- [ ] A member cannot grant themselves owner privileges.
-- [ ] Invite token is household-bound, expires, and cannot be replayed.
-- [ ] Only selected message recipients can reply; non-recipient direct insert is rejected.
-- [ ] Reading one notification does not mark another member's notification as read.
-- [ ] Duplicate medication-log or stock-movement submissions cannot double-deduct.
-- [ ] Expired medication batches are excluded from usable stock.
-- [ ] Storage access is private and household-scoped.
-- [ ] No secret/service-role credential exists in frontend files or Git history.
+Do not enter real medical details or invite the whole family until separate-account tests confirm view-only, manage, revoke, invitation claim, cross-household isolation, and mobile Safari behavior.

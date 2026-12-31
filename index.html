@@ -28,7 +28,17 @@
         <label>รหัสผ่าน<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
         <button id="auth-submit" class="primary" type="submit">เข้าสู่ระบบ</button>
         <button id="toggle-auth" class="text-button" type="button">ยังไม่มีบัญชี? สมัครสมาชิก</button>
+        <button id="forgot-password" class="text-button" type="button">ลืมรหัสผ่าน?</button>
         <p id="auth-message" class="message" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section id="password-reset-view" class="panel setup-panel hidden">
+      <p class="eyebrow">บัญชีของเรา</p><h1>ตั้งรหัสผ่านใหม่</h1>
+      <form id="password-reset-form">
+        <label>รหัสผ่านใหม่<input id="new-password" type="password" minlength="8" autocomplete="new-password" required></label>
+        <button class="primary" type="submit">บันทึกรหัสผ่านใหม่</button>
+        <p id="password-reset-message" class="message" aria-live="polite"></p>
       </form>
     </section>
 
@@ -50,10 +60,10 @@
       </div>
       <nav class="tabs" aria-label="เมนูหลัก">
         <button class="tab active" data-tab="home">หน้าครอบครัว</button>
-        <button class="tab" data-tab="today">ดูแลคุณตา</button>
+        <button class="tab" data-tab="today">ดูแล</button>
         <button class="tab" data-tab="tasks">กิจวัตร</button>
         <button class="tab" data-tab="medicines">ข้อมูลยา</button>
-        <button class="tab" data-tab="appointments">นัดโรงพยาบาล</button>
+        <button class="tab" data-tab="appointments">นัดหมาย</button>
       </nav>
 
       <section id="tab-home" class="tab-panel">
@@ -61,16 +71,20 @@
         <p class="home-welcome">พื้นที่กลางของบ้าน ไว้ดูเรื่องสำคัญและช่วยกันดูแลกันในแต่ละวัน ♡</p>
         <div class="summary-grid">
           <article class="summary-card"><span>สมาชิกในบ้าน</span><strong id="member-total">—</strong></article>
-          <article class="summary-card"><span>งานดูแลวันนี้</span><strong id="home-task-total">0</strong></article>
+          <article class="summary-card"><span>รายการที่ต้องทำวันนี้</span><strong id="home-task-total">0</strong></article>
           <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="home-appointment-total">0</strong></article>
         </div>
         <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY MEMBERS</p><h3>สมาชิกในบ้าน</h3></div></div><div id="home-members" class="member-list"><p class="empty">กำลังโหลดสมาชิก…</p></div></div>
-        <div class="panel"><div class="section-heading"><div><p class="eyebrow">TODAY</p><h3>เรื่องที่ควรรู้วันนี้</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้าดูแลคุณตา</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
-        <p class="home-note">โน้ตครอบครัว งานบ้าน และปฏิทินส่วนกลาง จะเพิ่มในขั้นถัดไป โดยข้อมูลเดิมของงานดูแลและนัดโรงพยาบาลยังใช้ต่อได้</p>
+        <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY PROFILES</p><h3>ประวัติสมาชิกในบ้าน</h3></div></div>
+          <form id="profile-form" class="form-grid"><label>ชื่อสมาชิก<input id="profile-name" maxlength="80" placeholder="เช่น ตา, แม่, พ่อ" required></label><label>รูปแทน<select id="profile-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option></select></label><button class="primary full" type="submit">สร้างประวัติสมาชิก</button><p id="profile-message" class="message full" aria-live="polite"></p></form>
+          <div id="profile-list" class="profile-list"></div>
+        </div>
+        <div class="panel"><div class="section-heading"><div><p class="eyebrow">TODAY</p><h3>เรื่องที่ควรรู้วันนี้</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้ารายการที่ต้องทำ</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
+        <p class="home-note">โน้ตครอบครัว งานบ้าน และปฏิทินส่วนกลาง จะเพิ่มในขั้นถัดไป โดยข้อมูลเดิมของงานดูแลและนัดหมายยังใช้ต่อได้</p>
       </section>
 
       <section id="tab-today" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>สิ่งที่ต้องดูแล</h2></div><span id="today-date" class="muted"></span></div>
+        <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>รายการที่ต้องทำ</h2></div><span id="today-date" class="muted"></span></div>
         <div class="summary-grid">
           <article class="summary-card"><span>งานที่บันทึกไว้วันนี้</span><strong id="task-total">0</strong></article>
           <article class="summary-card"><span>ทำเสร็จแล้ว</span><strong id="task-done">0</strong></article>
@@ -84,6 +98,7 @@
         <div class="section-heading"><div><p class="eyebrow">CARE ROUTINE</p><h2>กิจวัตรและงานดูแล</h2></div></div>
         <form id="task-form" class="panel form-grid">
           <h3 class="full">เพิ่มงานดูแล</h3>
+          <label>ประวัติของใคร<select id="task-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>ชื่องาน<input id="task-title" maxlength="160" placeholder="เช่น เตรียมอาหารเช้า" required></label>
           <label>ประเภท<select id="task-category"><option value="meal">อาหาร</option><option value="medication">ยา</option><option value="hygiene">เช็ดตัว / สุขอนามัย</option><option value="bathroom">ช่วยเข้าห้องน้ำ</option><option value="shopping">ซื้อของ</option><option value="cooking">ทำอาหาร</option><option value="hospital_call">ติดต่อโรงพยาบาล</option><option value="other">อื่น ๆ</option></select></label>
           <label>เวลาโดยประมาณ<input id="task-time" type="time"></label>
@@ -99,6 +114,7 @@
         <p class="notice">บันทึกตามฉลาก ใบสั่งยา หรือข้อมูลที่ยืนยันกับแพทย์/เภสัชกรเท่านั้น แอปจะไม่คาดเดาขนาดหรือเวลาใช้ยา</p>
         <form id="medicine-form" class="panel form-grid">
           <h3 class="full">เพิ่มข้อมูลยา</h3>
+          <label>ประวัติของใคร<select id="med-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>ชื่อยา (ภาษาไทย)<input id="med-thai" maxlength="160"></label>
           <label>ชื่อยา (English)<input id="med-english" maxlength="160"></label>
           <label>Generic name<input id="med-generic" maxlength="160"></label>
@@ -114,10 +130,11 @@
       </section>
 
       <section id="tab-appointments" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">HOSPITAL VISITS</p><h2>นัดโรงพยาบาล</h2></div></div>
+        <div class="section-heading"><div><p class="eyebrow">HOSPITAL VISITS</p><h2>นัดหมาย</h2></div></div>
         <p class="notice">คำเตรียมตัวต้องคัดจากคำสั่งของโรงพยาบาลหรือแพทย์สำหรับนัดนั้นโดยตรง</p>
         <form id="appointment-form" class="panel form-grid">
           <h3 class="full">เพิ่มนัดหมาย</h3>
+          <label>ประวัติของใคร<select id="appt-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>โรงพยาบาล<input id="appt-hospital" maxlength="160"></label>
           <label>แผนก / แพทย์<input id="appt-department" maxlength="160"></label>
           <label>วันและเวลา<input id="appt-date" type="datetime-local" required></label>
