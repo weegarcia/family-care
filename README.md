@@ -22,10 +22,10 @@ If a Pages deployment stays queued, cancel that run from **Actions**, then push 
 
 ## Safety and known gaps
 - Medication instructions must be copied from a current label/prescription or confirmed with a clinician/pharmacist. This app does not infer dosage or timing and is not medical advice.
-- Family invitation/join flow is not implemented yet; the first account can create a household, but adding the other family member needs the next implementation step.
+- Family profiles, one-time invites for existing profiles, and per-profile view/manage permissions are implemented in the access-control release. Each person who uses the app must sign in with their own email/password account; people who do not use the app can remain profile-only.
 - Appointment-specific preparation checklist UI is not implemented yet, although its database tables exist.
 - Medication package photo upload and on-device OCR are not implemented yet.
-- Do not enter sensitive real-world care information until family access and the remaining safety checks have been tested.
+- Do not enter sensitive real-world care information until the release test plan has passed with separate household accounts and direct-API permission checks.
 
 ## Project documentation
 - [Architecture baseline](docs/ARCHITECTURE.md)
