@@ -81,7 +81,7 @@ create policy "sender can add message recipients" on public.family_message_recip
    )
    and exists (
      select 1 from public.household_members hm
-     where hm.household_id = household_id and hm.user_id = recipient_user_id
+     where hm.household_id = family_message_recipients.household_id and hm.user_id = family_message_recipients.recipient_user_id
    )
  );
 create policy "recipient can update own read and reminder state" on public.family_message_recipients
@@ -129,7 +129,7 @@ begin
   if new.replied_at is not null then
     new.reminder_enabled := false;
     new.next_reminder_at := null;
-  elsif new.read_at is not null and old.read_at is distinct from new.read_at then
+  elsif tg_op = 'UPDATE' and new.read_at is not null and old.read_at is distinct from new.read_at then
     new.next_reminder_at := now() + interval '2 hours';
   end if;
   return new;
