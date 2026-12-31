@@ -3,6 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.89.0";
 const SUPABASE_URL = "https://ytwaaghayvitoaxurkmu.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_LfAreVfAPuaJEg-v8saB5Q_nJBhT3hk";
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+// Set this to the public VAPID key paired with VAPID_PRIVATE_KEY in Supabase Edge Function secrets.
+const PUSH_VAPID_PUBLIC_KEY = "";
 let user = null;
 let householdId = null;
 let householdName = "";
@@ -106,6 +108,7 @@ async function boot(){
   if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
   if(!data){hide("app-view");show("setup-view");return;}
   householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
+  registerFamilyServiceWorker();
   $("household-title").textContent=householdName;
   hide("setup-view");show("app-view");show("profile-open");
   await refreshAll();
@@ -462,6 +465,40 @@ document.addEventListener("click",async(event)=>{
   finally{button.disabled=false;}
 });
 
+
+function registerFamilyServiceWorker(){
+  if("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(err=>console.warn("Service worker unavailable",err));
+}
+function base64UrlToBytes(value){
+  const padding="=".repeat((4-value.length%4)%4);
+  const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
+  const raw=atob(base64);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+}
+$("enable-push").addEventListener("click",async()=>{
+  const status=$("push-status"),button=$("enable-push");
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    status.textContent="อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับการแจ้งเตือนเว็บ";return;
+  }
+  if(!PUSH_VAPID_PUBLIC_KEY){
+    status.textContent="กำลังเตรียมกุญแจแจ้งเตือนอย่างปลอดภัย ยังเปิดใช้จริงไม่ได้ในตอนนี้";return;
+  }
+  button.disabled=true;
+  try{
+    const permission=await Notification.requestPermission();
+    if(permission!=="granted"){status.textContent="ยังไม่ได้อนุญาตการแจ้งเตือน เปิดได้จากการตั้งค่าเบราว์เซอร์";return;}
+    const registration=await navigator.serviceWorker.register("./service-worker.js");
+    const subscription=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(PUSH_VAPID_PUBLIC_KEY)});
+    const payload=subscription.toJSON();
+    const {error}=await supabase.from("family_push_subscriptions").upsert({
+      user_id:user.id,household_id:householdId,endpoint:payload.endpoint,
+      p256dh:payload.keys.p256dh,auth:payload.keys.auth,user_agent:navigator.userAgent
+    },{onConflict:"endpoint"});
+    if(error)throw error;
+    status.textContent="เปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว 💛";
+  }catch(err){status.textContent=err.message||"เปิดแจ้งเตือนไม่สำเร็จ";}
+  finally{button.disabled=false;}
+});
+
 function renderMessageRecipientChoices(){
   const target=$("family-message-recipients");if(!target)return;
   target.innerHTML=householdUsers.map(m=>'<label class="message-recipient"><input type="checkbox" value="'+m.user_id+'"><span>'+esc(m.display_name)+'</span></label>').join("")||'<p class="empty">ยังไม่มีคนอื่นในบ้านที่ใช้แอป</p>';
@@ -510,7 +547,10 @@ $("family-message-form").addEventListener("submit",async e=>{
     if(error)throw error;
     const {error:recipientError}=await supabase.from("family_message_recipients").insert(selected.map(recipient_user_id=>({message_id:message.id,household_id:householdId,recipient_user_id})));
     if(recipientError)throw recipientError;
-    e.target.reset();msg("family-message-status","แปะโพสต์อิทแล้ว 💛",true);await loadFamilyMessages();
+    e.target.reset();
+    const pushResult=await supabase.functions.invoke("family-push",{body:{mode:"message",message_id:message.id}});
+    msg("family-message-status",pushResult.error?"แปะโพสต์อิทแล้ว แต่การแจ้งเตือนยังไม่พร้อม 💛":"แปะโพสต์อิทแล้ว 💛",true);
+    await loadFamilyMessages();
   }catch(err){msg("family-message-status",err.message||"ส่งโพสต์อิทไม่สำเร็จ");}
   finally{button.disabled=false;}
 });
