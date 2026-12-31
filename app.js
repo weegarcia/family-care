@@ -37,6 +37,7 @@ const categoryNames = {meal:"อาหาร",medication:"ยา",hygiene:"เ�
 $("profile-open").addEventListener("click",()=>{$("profile-dialog").showModal();});
 $("profile-close").addEventListener("click",()=>$("profile-dialog").close());
 $("member-widget").addEventListener("click",()=>$("profile-dialog").showModal());
+document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",async()=>{if(btn.dataset.tab==="family-messages")await markFamilyMessagesRead();}));
 $("profile-dialog").addEventListener("click",event=>{if(event.target===$("profile-dialog"))$("profile-dialog").close();});
 function setAuthMode() {
   $("auth-heading").textContent = isSignup ? "สร้างบัญชีครอบครัว" : "เข้าสู่ระบบ";
@@ -486,6 +487,11 @@ document.addEventListener("click",async(event)=>{
 });
 
 
+async function markFamilyMessagesRead(){
+  if(!user||!householdId)return;
+  const {error}=await supabase.from("family_message_recipients").update({read_at:new Date().toISOString()}).eq("recipient_user_id",user.id).is("read_at",null);
+  if(!error)await loadFamilyMessages();
+}
 function registerFamilyServiceWorker(){
   if("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(err=>console.warn("Service worker unavailable",err));
 }
@@ -536,8 +542,8 @@ function familyMessagePostitHtml(message,recipients,replies){
   }).join("");
   return '<article id="postit-'+message.id+'" class="postit '+color+'"><div class="postit-top"><span>'+(message.kind==="note"?"📝 โน้ต":"💌 ฝากข้อความ")+'</span><small>'+dateTime(message.created_at)+'</small></div><h3>'+esc(message.title)+'</h3><p class="postit-body">'+esc(message.body)+'</p><div class="postit-byline">จาก '+esc(sender)+' · '+(recipients.length?"ถึง "+esc(recipients.map(r=>householdUsers.find(m=>m.user_id===r.recipient_user_id)?.display_name||"คนในบ้าน").join(", ")):"อ่านได้ทุกคน")+'</div>'+
     (replyRows?'<div class="postit-replies">'+replyRows+'</div>':'')+
-    (canReply?'<form class="postit-reply-form" data-reply-message="'+message.id+'">'+(options.length?'<label>เลือกคำตอบ<select data-reply-option><option value="">เลือกคำตอบ (หรือเขียนเอง)</option>'+options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join("")+'</select></label>':'')+'<textarea rows="2" maxlength="2000" placeholder="หรือพิมพ์คำตอบเพิ่มเติม..." required></textarea><button class="mini-button" type="submit">ส่งคำตอบ</button></form>':(myRecipient?"":'<small class="postit-readonly">อ่านได้ทุกคนในบ้าน ♡</small>'))+
-    (myRecipient&&!myRecipient.read_at?'<small class="postit-readonly">📌 ข้อความนี้ส่งถึงเรา</small>':'')+'</article>';
+    (canReply?'<form class="postit-reply-form" data-reply-message="'+message.id+'">'+(options.length?'<label>เลือกคำตอบ<select data-reply-option><option value="">เลือกคำตอบ (หรือเขียนเอง)</option>'+options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join("")+'</select></label>':'')+'<textarea rows="2" maxlength="2000" placeholder="หรือพิมพ์คำตอบเพิ่มเติม..."></textarea><button class="mini-button" type="submit">ส่งคำตอบ</button></form>':(myRecipient?"":'<small class="postit-readonly">อ่านได้ทุกคนในบ้าน ♡</small>'))+
+    (myRecipient?(myRecipient.replied_at?'<small class="postit-readonly">✓ ตอบกลับแล้ว</small>':myRecipient.read_at?'<small class="postit-readonly">อ่านแล้ว · ยังรอคำตอบ</small>':'<small class="postit-readonly">📌 ข้อความใหม่ส่งถึงเรา</small>'):'')+'</article>';
 }
 async function loadFamilyMessages(){
   const target=$("family-message-board");if(!target||!householdId)return;
@@ -579,12 +585,12 @@ $("family-message-form").addEventListener("submit",async e=>{
 });
 document.addEventListener("submit",async event=>{
   const form=event.target.closest("[data-reply-message]");if(!form)return;
-  event.preventDefault();const body=form.querySelector("textarea").value.trim();if(!body)return;
+  event.preventDefault();
+  const chosen=form.querySelector("[data-reply-option]")?.value||"";
+  const typed=form.querySelector("textarea").value.trim();
+  const body=typed||chosen;if(!body)return;
   const button=form.querySelector("button");button.disabled=true;
   try{
-    const chosen=form.querySelector("[data-reply-option]")?.value||"";
-    const typed=form.querySelector("textarea").value.trim();
-    const body=typed||chosen;if(!body)return;
     const {error}=await supabase.from("family_message_replies").insert({message_id:form.dataset.replyMessage,household_id:householdId,author_user_id:user.id,body});
     if(error)throw error;
     await loadFamilyMessages();
