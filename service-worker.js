@@ -6,7 +6,7 @@ self.addEventListener("push",event=>{
     icon:"./icons/family-care-192.png",
     badge:"./icons/family-care-192.png",
     tag:data.tag||"family-care-message",
-    renotify:false,
+    renotify:!!data.renotify,
     data:{url:data.url||"./"}
   }));
 });
