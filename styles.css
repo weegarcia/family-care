@@ -102,3 +102,12 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .push-setup small{display:block;font-size:11px;color:#887b6d;margin-top:3px;line-height:1.5}
 .push-setup .mini-button{min-height:40px}
 @media(max-width:480px){.push-setup{align-items:flex-start;flex-direction:column}.push-setup .mini-button{width:100%}}
+
+/* Family Care workflow refinements */
+.summary-action{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;cursor:pointer;border:1px solid #e7ded2}.summary-action small{font-size:10px;color:#8b8177;margin-top:4px}
+.tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#c34f52;color:#fff;font-size:10px;font-weight:700;margin-left:4px}
+.fold-summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:700;color:#5d4a39;padding:5px 0}
+.history-date-label{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:12px}.history-date-label input{max-width:170px}
+.recurrence-field{border:1px solid #e7ded2;border-radius:12px;padding:12px;margin:0 0 14px}.recurrence-field legend{font-weight:700;font-size:13px;color:#5d4a39;padding:0 5px}
+.weekday-picker{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.weekday-picker label{display:flex;align-items:center;gap:4px;border:1px solid #e4d9cc;border-radius:9px;padding:7px 9px;background:#fffaf3}.weekday-picker input{width:16px;min-height:16px}
+.field-hint{display:block;color:#887b6d;font-size:11px;margin-top:4px}
