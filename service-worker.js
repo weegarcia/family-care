@@ -3,8 +3,6 @@ self.addEventListener("push",event=>{
   try{if(event.data)data={...data,...event.data.json()};}catch{}
   event.waitUntil(self.registration.showNotification(data.title,{
     body:data.body,
-    icon:"./icons/family-care-192.png",
-    badge:"./icons/family-care-192.png",
     tag:data.tag||"family-care-message",
     renotify:!!data.renotify,
     data:{url:data.url||"./"}
