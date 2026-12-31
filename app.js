@@ -336,7 +336,7 @@ function renderHome(){
   $("home-highlights").innerHTML=
     '<div class="home-highlight-group"><h4>งานดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>'+
-    '<div class="home-highlight-group"><h4>งานบ้านที่ยังต้องทำ</h4>'+
+    '<div class="home-highlight-group"><h4>รายการที่ยังรอคนช่วย</h4>'+
       (householdChores.filter(c=>c.status!=="done").slice(0,4).map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+(c.due_at?dateTime(c.due_at):"ไม่กำหนดเวลา")+'</small></div><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>')+'</div>';
 }
 document.addEventListener("click",event=>{
@@ -415,7 +415,7 @@ $("task-form").addEventListener("submit",async(e)=>{
 
 async function loadHouseholdChores(){
   const {data,error}=await supabase.from("household_chores")
-    .select("id,title,details,assigned_profile_id,due_at,status,created_at,created_by,updated_by")
+    .select("id,title,details,assigned_profile_id,due_at,status,created_at,created_by,updated_by,completed_at")
     .eq("household_id",householdId)
     .order("due_at",{ascending:true,nullsFirst:false})
     .order("created_at",{ascending:false});
