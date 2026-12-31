@@ -32,10 +32,6 @@
       </form>
     </section>
 
-    <section id="invite-view" class="panel setup-panel hidden"><p class="eyebrow">คำเชิญจากครอบครัว</p><h1>กำลังเข้าร่วมบ้าน</h1><p id="invite-message-status" class="message" aria-live="polite">กำลังตรวจสอบลิงก์…</p></section>
-
-    <section id="pin-view" class="panel setup-panel hidden"><p class="eyebrow">FAMILY CARE</p><div id="pin-profile-avatar" class="member-avatar" style="width:64px;height:64px;font-size:32px;margin:12px 0"></div><h1 id="pin-profile-name"></h1><h2 id="pin-heading">ใส่ PIN เพื่อเข้าใช้งาน</h2><form id="pin-form"><label>PIN 6 หลัก<input id="family-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></label><div id="pin-confirm-wrap"><label>ใส่ PIN อีกครั้ง<input id="family-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"></label></div><button id="pin-submit" class="primary" type="submit">เข้าใช้งาน</button><p id="pin-message" class="message" aria-live="polite"></p></form></section>
-
     <section id="setup-view" class="panel setup-panel hidden">
       <p class="eyebrow">เริ่มต้นใช้งาน</p>
       <h1>สร้างพื้นที่ครอบครัว</h1>
@@ -69,9 +65,13 @@
           <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="home-appointment-total">0</strong></article>
         </div>
         <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY MEMBERS</p><h3>สมาชิกในบ้าน</h3></div></div><div id="home-members" class="member-list"><p class="empty">กำลังโหลดสมาชิก…</p></div></div>
+        <div class="panel"><div class="section-heading"><div><p class="eyebrow">FAMILY PROFILES</p><h3>ประวัติสมาชิกในบ้าน</h3></div></div>
+          <form id="profile-form" class="form-grid"><label>ชื่อสมาชิก<input id="profile-name" maxlength="80" placeholder="เช่น คุณตา, แม่, พ่อ" required></label><label>รูปแทน<select id="profile-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option></select></label><button class="primary full" type="submit">สร้างประวัติสมาชิก</button><p id="profile-message" class="message full" aria-live="polite"></p></form>
+          <div id="profile-list" class="profile-list"></div>
+        </div>
         <div id="invite-panel" class="panel hidden"><div class="section-heading"><div><p class="eyebrow">FAMILY INVITE</p><h3>ชวนคนในบ้าน</h3></div></div><form id="invite-form" class="form-grid"><label>ชื่อที่จะแสดง<input id="invite-name" maxlength="80" placeholder="เช่น พ่อ" required></label><label>รูปอวตาร<select id="invite-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option></select></label><button class="primary full" type="submit">สร้างลิงก์คำเชิญ</button><p id="invite-message" class="message full" aria-live="polite"></p></form><div id="invite-result" class="hidden"><label>ลิงก์คำเชิญ<input id="invite-url" readonly></label><button id="copy-invite" class="mini-button" type="button">คัดลอกลิงก์</button></div></div>
         <div class="panel"><div class="section-heading"><div><p class="eyebrow">TODAY</p><h3>เรื่องที่ควรรู้วันนี้</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้ารายการที่ต้องทำ</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
-        <p class="home-note">โน้ตครอบครัว งานบ้าน และปฏิทินส่วนกลาง จะเพิ่มในขั้นถัดไป โดยข้อมูลเดิมของงานดูแลและนัดโรงพยาบาลยังใช้ต่อได้</p>
+        <p class="home-note">โน้ตครอบครัว งานบ้าน และปฏิทินส่วนกลาง จะเพิ่มในขั้นถัดไป โดยข้อมูลเดิมของงานดูแลและนัดหมายยังใช้ต่อได้</p>
       </section>
 
       <section id="tab-today" class="tab-panel hidden">
@@ -89,6 +89,7 @@
         <div class="section-heading"><div><p class="eyebrow">CARE ROUTINE</p><h2>กิจวัตรและงานดูแล</h2></div></div>
         <form id="task-form" class="panel form-grid">
           <h3 class="full">เพิ่มงานดูแล</h3>
+          <label>ประวัติของใคร<select id="task-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>ชื่องาน<input id="task-title" maxlength="160" placeholder="เช่น เตรียมอาหารเช้า" required></label>
           <label>ประเภท<select id="task-category"><option value="meal">อาหาร</option><option value="medication">ยา</option><option value="hygiene">เช็ดตัว / สุขอนามัย</option><option value="bathroom">ช่วยเข้าห้องน้ำ</option><option value="shopping">ซื้อของ</option><option value="cooking">ทำอาหาร</option><option value="hospital_call">ติดต่อโรงพยาบาล</option><option value="other">อื่น ๆ</option></select></label>
           <label>เวลาโดยประมาณ<input id="task-time" type="time"></label>
@@ -104,6 +105,7 @@
         <p class="notice">บันทึกตามฉลาก ใบสั่งยา หรือข้อมูลที่ยืนยันกับแพทย์/เภสัชกรเท่านั้น แอปจะไม่คาดเดาขนาดหรือเวลาใช้ยา</p>
         <form id="medicine-form" class="panel form-grid">
           <h3 class="full">เพิ่มข้อมูลยา</h3>
+          <label>ประวัติของใคร<select id="med-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>ชื่อยา (ภาษาไทย)<input id="med-thai" maxlength="160"></label>
           <label>ชื่อยา (English)<input id="med-english" maxlength="160"></label>
           <label>Generic name<input id="med-generic" maxlength="160"></label>
@@ -119,10 +121,11 @@
       </section>
 
       <section id="tab-appointments" class="tab-panel hidden">
-        <div class="section-heading"><div><p class="eyebrow">HOSPITAL VISITS</p><h2>นัดโรงพยาบาล</h2></div></div>
+        <div class="section-heading"><div><p class="eyebrow">HOSPITAL VISITS</p><h2>นัดหมาย</h2></div></div>
         <p class="notice">คำเตรียมตัวต้องคัดจากคำสั่งของโรงพยาบาลหรือแพทย์สำหรับนัดนั้นโดยตรง</p>
         <form id="appointment-form" class="panel form-grid">
           <h3 class="full">เพิ่มนัดหมาย</h3>
+          <label>ประวัติของใคร<select id="appt-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>โรงพยาบาล<input id="appt-hospital" maxlength="160"></label>
           <label>แผนก / แพทย์<input id="appt-department" maxlength="160"></label>
           <label>วันและเวลา<input id="appt-date" type="datetime-local" required></label>
