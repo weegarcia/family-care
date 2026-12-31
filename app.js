@@ -49,7 +49,7 @@ supabase.auth.onAuthStateChange((_event,session)=>{if(!session) familyPinUnlocke
 function renderSignedOut(){hide("app-view");hide("setup-view");show("auth-view");hide("signout");}
 async function boot(){
   if(!user) return;
-  hide("auth-view"); show("signout"); $("user-email").textContent=user.email||"สมาชิก";
+  hide("auth-view"); $("signout").classList.toggle("hidden",!!user.is_anonymous); $("user-email").textContent=user.email||"";
   const {data,error}=await supabase.from("household_members").select("household_id,role,households(id,name)").eq("user_id",user.id).limit(1).maybeSingle();
   if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
   if(!data){hide("app-view");show("setup-view");return;}
@@ -174,7 +174,7 @@ $("pin-form").addEventListener("submit",async(e)=>{
   try{
     if(familyPinState?.has_pin){const {data,error}=await supabase.rpc("verify_my_family_pin",{p_pin:pin});if(error)throw error;if(!data?.ok){msg("pin-message",data?.locked_until?"ลองใหม่ได้อีกครั้งใน 15 นาที":`PIN ไม่ถูกต้อง เหลือโอกาสประมาณ ${data?.remaining_attempts??0} ครั้ง`);return;}}
     else{if(pin!==$("family-pin-confirm").value){msg("pin-message","PIN ทั้งสองช่องยังไม่ตรงกัน");return;}const {error}=await supabase.rpc("set_my_family_pin",{p_pin:pin});if(error)throw error;familyPinState.has_pin=true;}
-    familyPinUnlocked=true; $("pin-form").reset(); hide("pin-view"); show("signout"); await boot();
+    familyPinUnlocked=true; $("pin-form").reset(); hide("pin-view"); await boot();
   }catch(err){msg("pin-message",err.message||"ทำรายการไม่สำเร็จ");}
   finally{$("pin-submit").disabled=false;}
 });
