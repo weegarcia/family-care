@@ -361,13 +361,14 @@ document.addEventListener("click",event=>{
   taskFilters[group]=profile;renderTaskFilters();renderTaskLists();
 });
 function renderTaskLists(){
-  const draw=(group,id,emptyText)=>{
-    const target=$(id);if(!target)return;
-    const visible=tasks.filter(task=>taskFilters[group]==="all"||task.subject_profile_id===taskFilters[group]);
-    target.innerHTML=visible.length?visible.map(taskHtml).join(""):`<p class="empty">${emptyText}</p>`;
-  };
-  draw("list","task-list","ยังไม่มีงานของคนนี้");
-  draw("today","today-tasks","ยังไม่มีงานของคนนี้");
+  const visible=tasks.filter(task=>taskFilters.list==="all"||task.subject_profile_id===taskFilters.list);
+  $("task-list").innerHTML=visible.length?visible.map(taskHtml).join(""):'<p class="empty">ยังไม่มีงานของคนนี้</p>';
+  const todayVisible=tasks.filter(task=>taskFilters.today==="all"||task.subject_profile_id===taskFilters.today);
+  const pending=todayVisible.filter(task=>task.todayLog?.status!=="done");
+  const done=todayVisible.filter(task=>task.todayLog?.status==="done");
+  $("today-tasks").innerHTML=pending.length?pending.map(taskHtml).join(""):'<p class="empty">วันนี้ไม่มีรายการที่ต้องทำแล้ว ♡</p>';
+  $("today-task-done-total").textContent=done.length+" รายการ";
+  $("today-task-done").innerHTML=done.length?done.map(taskHtml).join(""):'<p class="empty">วันนี้ยังไม่มีรายการที่เสร็จแล้ว</p>';
   document.querySelectorAll("[data-done]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.done,"done")));
   document.querySelectorAll("[data-pending]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.pending,"pending")));
 }
