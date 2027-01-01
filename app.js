@@ -660,10 +660,27 @@ document.addEventListener("submit",async event=>{
   finally{button.disabled=false;}
 });
 
+document.addEventListener("click",async e=>{
+ const edit=e.target.closest("[data-edit-appt]");
+ if(edit){const a=appointments.find(x=>x.id===edit.dataset.editAppt);if(!a)return;
+  const title=prompt("ระบุธุระ",a.hospital_name||"");if(title===null)return;
+  const place=prompt("สถานที่",a.department||"");if(place===null)return;
+  const when=prompt("วันและเวลา (YYYY-MM-DDTHH:mm)",localDateTimeValue(new Date(a.appointment_at)));if(when===null)return;
+  const detail=prompt("รายละเอียด",a.details||"");if(detail===null)return;
+  if(!when||Number.isNaN(new Date(when).getTime())){alert("วันและเวลาไม่ถูกต้อง");return;}
+  const {error}=await supabase.from("appointments").update({hospital_name:title.trim()||null,department:place.trim()||null,appointment_at:new Date(when).toISOString(),details:detail.trim()||null,updated_by:user.id}).eq("id",a.id).eq("household_id",householdId);
+  if(error)alert("แก้ไขนัดไม่สำเร็จ: "+error.message);else{await loadAppointments();renderToday();}return;
+ }
+ const cancel=e.target.closest("[data-cancel-appt]");if(cancel){if(!confirm("ยืนยันยกเลิกนัดนี้หรือไม่? ประวัติจะยังอยู่"))return;
+  const {error}=await supabase.from("appointments").update({status:"cancelled",updated_by:user.id}).eq("id",cancel.dataset.cancelAppt).eq("household_id",householdId);
+  if(error)alert("ยกเลิกนัดไม่สำเร็จ: "+error.message);else{await loadAppointments();renderToday();}
+ }
+});
+
 async function loadAppointments(){
-  const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").gte("appointment_at",new Date().toISOString()).order("appointment_at",{ascending:true});
+  const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).order("appointment_at",{ascending:false});
   if(error){msg("appointment-message",error.message);return;} appointments=data||[];
-  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"ระบุธุระ")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${esc(a.department||"ไม่ระบุสถานที่")} · ${dateTime(a.appointment_at)}${a.details?" · "+esc(a.details):""}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
+  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"ระบุธุระ")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${esc(a.department||"ไม่ระบุสถานที่")} · ${dateTime(a.appointment_at)}${a.details?" · "+esc(a.details):""}</small></div><div><button type="button" class="mini-button" data-edit-appt="${a.id}">แก้ไข</button>${a.status==="scheduled"?`<button type="button" class="mini-button" data-cancel-appt="${a.id}">ยกเลิกนัด</button>`:""}</div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
   $("appointment-list").innerHTML=html;$("upcoming-appointments").innerHTML=html;
 }
 $("appointment-form").addEventListener("submit",async(e)=>{
