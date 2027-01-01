@@ -25,6 +25,9 @@ as $$
      );
 $$;
 
+revoke all on function private.can_manage_household_records(uuid) from public, anon;
+grant execute on function private.can_manage_household_records(uuid) to authenticated;
+
 drop policy if exists "authorized members can update care tasks" on public.care_tasks;
 drop policy if exists "creators and profile managers can update care tasks" on public.care_tasks;
 create policy "creators and profile managers can update care tasks" on public.care_tasks for update to authenticated
