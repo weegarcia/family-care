@@ -412,6 +412,7 @@ function refreshTaskMedicationSelect(){
 }
 $("task-category").addEventListener("change",refreshTaskMedicationSelect);
 $("task-profile").addEventListener("change",refreshTaskMedicationSelect);
+$("task-new-med-thai").addEventListener("input",()=>{if($("task-medication-select").value==="__new__")$("task-title").value=$("task-new-med-thai").value.trim();});
 $("task-medication-select").addEventListener("change",()=>{
   const select=$("task-medication-select"),isNew=select.value==="__new__";
   $("task-new-medication-fields").classList.toggle("hidden",!isNew);
@@ -434,7 +435,7 @@ $("task-form").addEventListener("submit",async(e)=>{
   const repeat=$("task-repeat").value;
   const weekdays=[...$("task-repeat-days").querySelectorAll("input:checked")].map(x=>Number(x.value));
   if(repeat==="weekly"&&!weekdays.length){msg("task-message","เลือกวันที่ต้องการทำซ้ำก่อนนะ");return;}
-  let medicationId=null;
+  let medicationId=null,createdMedication=false;
   const isMedication=$("task-category").value==="medication";
   if(isMedication){
     const choice=$("task-medication-select").value;
@@ -444,14 +445,14 @@ $("task-form").addEventListener("submit",async(e)=>{
       if(!thai&&!english&&!generic){msg("task-message","กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");return;}
       const {data:newMed,error:medError}=await supabase.from("medications").insert({household_id:householdId,subject_profile_id:subject,thai_name:thai||null,english_name:english||null,generic_name:generic||null,strength_and_form:$("task-new-med-strength").value.trim()||null,directions:$("task-new-med-directions").value.trim()||null,special_warnings:$("task-new-med-warnings").value.trim()||null,schedule:[],source_type:"unknown",verification_status:"pending",created_by:user.id,status:"active"}).select("id").single();
       if(medError){msg("task-message","เพิ่มยาเข้าคลังไม่สำเร็จ: "+medError.message);return;}
-      medicationId=newMed.id;
+      medicationId=newMed.id;createdMedication=true;
     }else medicationId=choice;
   }
   const selectedMed=medications.find(m=>m.id===medicationId);
   const taskTitle=$("task-title").value.trim()||(selectedMed?.thai_name||selectedMed?.english_name||selectedMed?.generic_name||"");
   if(!taskTitle){msg("task-message","กรุณาระบุชื่องาน");return;}
   const payload={household_id:householdId,subject_profile_id:subject,title:taskTitle,category:$("task-category").value,medication_id:medicationId,scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,recurrence_rule:repeat==="none"?null:{frequency:repeat,weekdays},recurrence_until:$("task-repeat-until").value||null,created_by:user.id};
-  const {error}=await supabase.from("care_tasks").insert(payload); if(error){msg("task-message",error.message);return;}
+  const {error}=await supabase.from("care_tasks").insert(payload); if(error){if(createdMedication)await supabase.from("medications").delete().eq("id",medicationId).eq("household_id",householdId);msg("task-message",error.message);return;}
   e.target.reset();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks();renderToday();
 });
 
