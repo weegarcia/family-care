@@ -43,7 +43,7 @@ const esc = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;
 const categoryNames = {meal:"อาหาร",medication:"ยา",hygiene:"เช็ดตัว / สุขอนามัย",bathroom:"ช่วยเข้าห้องน้ำ",shopping:"ซื้อของ",cooking:"ทำอาหาร",hospital_call:"ติดต่อโรงพยาบาล",other:"อื่น ๆ"};
 const canManageProfileRecord = (profileId) => !!members.find(p=>p.id===profileId)?.canManage;
 const canManageHouseholdRecords = () => householdUsers.some(u=>u.user_id===user?.id&&u.role==="owner") || profilePermissions.some(p=>p.member_user_id===user?.id&&p.can_manage);
-const canEditRecord = (createdBy,profileId=null) => createdBy===user?.id || (profileId?canManageProfileRecord(profileId):canManageHouseholdRecords());
+const canEditRecord = (createdBy,profileId=null) => createdBy===user?.id || canManageHouseholdRecords() || (profileId?canManageProfileRecord(profileId):false);
 
 $("profile-open").addEventListener("click",()=>{$("profile-dialog").showModal();});
 $("profile-close").addEventListener("click",()=>$("profile-dialog").close());
@@ -832,7 +832,7 @@ $("medicine-form").addEventListener("submit",async(e)=>{
   else{result=await supabase.from("medications").insert(payload);}
   if(result.error)throw result.error;
   if(editing&&imageFile&&editing.package_image_path)await supabase.storage.from("medication-packages").remove([editing.package_image_path]);
-  editingMedicationId=null;e.target.reset();$("medicine-form").querySelector("h3").textContent="เพิ่มข้อมูลยา";button.textContent="บันทึกทะเบียนยา";$("med-stock").disabled=false;$("med-stock-unit").disabled=false;closeCreateForm("medicine-form");
+  editingMedicationId=null;e.target.reset();$("med-edit-cancel")?.remove();$("medicine-form").querySelector("h3").textContent="เพิ่มข้อมูลยา";button.textContent="บันทึกทะเบียนยา";$("med-stock").disabled=false;$("med-stock-unit").disabled=false;closeCreateForm("medicine-form");
   msg("medicine-message",editing?"แก้ไขทะเบียนยาแล้ว":"บันทึกทะเบียนยาแล้ว",true);msg("app-notice",editing?"แก้ไขทะเบียนยาแล้ว":"บันทึกทะเบียนยาแล้ว",true);await loadMedicines();
  }catch(err){if(imageFile&&packageImagePath&&packageImagePath!==editing?.package_image_path)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message",err.message||"บันทึกทะเบียนยาไม่สำเร็จ");}
  finally{button.disabled=false;}
