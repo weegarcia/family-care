@@ -260,3 +260,51 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
   .family-chat-compose button{min-width:52px;padding-left:12px;padding-right:12px}
   .family-chat-quick-replies{padding:7px 10px 0;max-height:18dvh;overflow-y:auto}
 }
+
+/* Per-account pastel theme: the signed-in user's own profile drives the whole app. */
+:root{
+  --user-theme:#E6E0D5;
+  --user-theme-page:#f5f2ec;
+  --user-theme-highlight:#fffdf8;
+  --user-theme-panel:#fffdf9;
+  --user-theme-border:#e1d9cc;
+  --user-theme-accent:#6B5B43;
+  --user-theme-accent-hover:#554733;
+}
+body{
+  background:radial-gradient(circle at 12% 0%,var(--user-theme-highlight) 0,transparent 34rem),var(--user-theme-page);
+}
+.topbar{
+  background:color-mix(in srgb,var(--user-theme-page) 94%,transparent);
+  border-bottom-color:var(--user-theme-border);
+}
+.brand-mark{background:var(--user-theme);color:var(--user-theme-accent)}
+.panel,.summary-card,.medicine-card,.profile-dialog-content{
+  background-color:var(--user-theme-panel);
+  border-color:var(--user-theme-border);
+}
+.tabs .tab{border-color:var(--user-theme-border);background:var(--user-theme-panel)}
+.tabs .tab.active,.primary{
+  background:var(--user-theme-accent);
+  border-color:var(--user-theme-accent);
+  color:#fff;
+}
+.primary:hover{background:var(--user-theme-accent-hover)}
+.mini-button,.add-button{
+  border-color:var(--user-theme-border);
+  background:var(--user-theme);
+  color:#302d29;
+}
+.mini-button:hover,.add-button:hover{background:var(--user-theme-border)}
+.quick-create-menu{background:var(--user-theme-panel);border-color:var(--user-theme-border)}
+.quick-create-menu button:hover{background:var(--user-theme)}
+.member-chip{background:var(--user-theme);color:#302d29}
+.family-chat-dialog{border-color:var(--user-theme-border)}
+.family-chat-header,.family-chat-compose,.family-chat-readonly{
+  background:var(--user-theme-panel);
+  border-color:var(--user-theme-border);
+}
+.family-chat-messages{background:var(--user-theme-page)}
+.family-chat-compose button{background:var(--user-theme-accent);color:#fff;border-color:var(--user-theme-accent)}
+.family-chat-compose button:hover{background:var(--user-theme-accent-hover)}
+:focus-visible{outline-color:var(--user-theme-accent)}
