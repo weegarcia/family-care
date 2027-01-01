@@ -10,6 +10,8 @@ let householdId = null;
 let householdName = "";
 let isSignup = false;
 let tasks = [];
+let calendarTasks = [];
+let calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
 const localDate = (d=new Date()) => { const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,"0"); const day=String(d.getDate()).padStart(2,"0"); return `${y}-${m}-${day}`; };
 let lastTaskDate = localDate();
 let selectedTaskDate = localDate();
@@ -384,30 +386,83 @@ $("profile-form").addEventListener("submit",async(e)=>{
   }catch(err){msg("profile-message",err.message||"สร้างประวัติไม่สำเร็จ");}
   finally{button.disabled=false;}
 });
+function homeEventsForDate(dateValue){
+  return {
+    care:calendarTasks.filter(t=>taskOccursOn(t,dateValue)).length,
+    appointments:appointments.filter(a=>a.status==="scheduled"&&localDate(new Date(a.appointment_at))===dateValue).length,
+    chores:householdChores.filter(c=>c.due_at&&localDate(new Date(c.due_at))===dateValue).length,
+    notes:familyMessages.filter(m=>localDate(new Date(m.created_at))===dateValue).length
+  };
+}
+function renderHomeCalendar(selectedDate){
+  const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
+  $("home-calendar-month").textContent=calendarMonth.toLocaleDateString("th-TH",{month:"long",year:"numeric"});
+  const offset=(new Date(year,month,1).getDay()+6)%7;
+  const cells=Array.from({length:42},(_,i)=>{
+    const date=new Date(year,month,1-offset+i),value=localDate(date),events=homeEventsForDate(value);
+    const dots=[["care",events.care],["appointment",events.appointments],["chore",events.chores],["note",events.notes]].filter(x=>x[1]>0).map(([type])=>'<i class="calendar-dot '+type+'" aria-hidden="true"></i>').join("");
+    const classes=["calendar-day",date.getMonth()!==month?"outside-month":"",value===selectedDate?"selected":"",value===localDate()?"today":""].filter(Boolean).join(" ");
+    return '<button type="button" class="'+classes+'" data-calendar-date="'+value+'" aria-label="'+date.toLocaleDateString("th-TH",{dateStyle:"full"})+' มี '+Object.values(events).reduce((a,b)=>a+b,0)+' รายการ"><span>'+date.getDate()+'</span><span class="calendar-dots">'+dots+'</span></button>';
+  }).join("");
+  $("home-calendar-days").innerHTML=cells;
+  const events=homeEventsForDate(selectedDate);
+  const types=[["care","กิจวัตรและการดูแล","today"],["appointment","นัดหมายและธุระ","appointments"],["chore","งานที่ฝากช่วย","household-chores"],["note","โพสต์อิท","family-messages"]];
+  const active=types.filter(([key])=>events[key]>0);
+  $("home-calendar-detail").innerHTML='<div class="calendar-detail-date">'+new Date(selectedDate+"T12:00:00").toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long"})+'</div>'+
+    (active.length?active.map(([key,label,tab])=>'<button type="button" class="calendar-detail-link" data-open-tab="'+tab+'" data-calendar-date="'+selectedDate+'"><span class="calendar-detail-dot '+key+'"></span><span>'+label+'</span><strong>'+events[key]+' รายการ</strong><span class="calendar-arrow" aria-hidden="true">›</span></button>').join(""):'<p class="empty calendar-empty">วันนี้ยังไม่มีรายการที่กำหนดไว้ ♡</p>');
+}
 function renderHome(){
   const dateValue=selectedTaskDate||localDate();
   $("home-date").value=dateValue;
   $("home-date-label").textContent=new Date(dateValue+"T12:00:00").toLocaleDateString("th-TH",{dateStyle:"long"});
   updateTaskProgress();
+  renderHomeCalendar(dateValue);
   const upcomingTasks=tasks.filter(t=>t.todayLog?.status!=="done").slice(0,4);
   const upcomingAppointments=appointments.filter(a=>localDate(new Date(a.appointment_at))===dateValue&&a.status==="scheduled").slice(0,3);
   const choresForDate=householdChores.filter(c=>(c.status==="pending"||c.status==="in_progress")&&c.due_at&&localDate(new Date(c.due_at))===dateValue).slice(0,4);
   const taskRows=upcomingTasks.map(t=>{
     const owner=members.find(p=>p.id===t.subject_profile_id)?.display_name||"ไม่ระบุประวัติ";
     const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
-    return '<div class="list-item"><div><strong>'+esc(t.title)+'</strong><small>'+esc(owner)+' · '+time+'</small></div><button type="button" class="mini-button" data-open-tab="today">ดูงาน</button></div>';
+    return '<div class="list-item"><div><strong>'+esc(t.title)+'</strong><small>'+esc(owner)+' · '+time+'</small></div><button type="button" class="mini-button" data-open-tab="today" data-calendar-date="'+dateValue+'">ดูงาน</button></div>';
   }).join("");
   const appointmentRows=upcomingAppointments.map(a=>{
     const owner=members.find(p=>p.id===a.subject_profile_id)?.display_name||"ไม่ระบุประวัติ";
-    return '<div class="list-item"><div><strong>'+esc(a.hospital_name||"นัดหมาย")+'</strong><small>'+esc(owner)+' · '+dateTime(a.appointment_at)+'</small></div><button type="button" class="mini-button" data-open-tab="appointments">ดูนัด</button></div>';
+    return '<div class="list-item"><div><strong>'+esc(a.hospital_name||"นัดหมาย")+'</strong><small>'+esc(owner)+' · '+dateTime(a.appointment_at)+'</small></div><button type="button" class="mini-button" data-open-tab="appointments" data-calendar-date="'+dateValue+'">ดูนัด</button></div>';
   }).join("");
   $("home-highlights").innerHTML=
     '<div class="home-highlight-group"><h4>รายการดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>รายการที่ยังรอคนช่วย</h4>'+
-      (choresForDate.map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+dateTime(c.due_at)+'</small></div><span class="chore-status '+c.status+'">'+(c.status==="in_progress"?"กำลังทำ":"รอทำ")+'</span><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีรายการที่กำหนดไว้ในวันนี้</p>')+'</div>';
+      (choresForDate.map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+dateTime(c.due_at)+'</small></div><span class="chore-status '+c.status+'">'+(c.status==="in_progress"?"กำลังทำ":"รอทำ")+'</span><button type="button" class="mini-button" data-open-tab="household-chores" data-calendar-date="'+dateValue+'">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีรายการที่กำหนดไว้ในวันนี้</p>')+'</div>';
 }
+$("home-calendar-prev").addEventListener("click",()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);renderHomeCalendar(selectedTaskDate);});
+$("home-calendar-next").addEventListener("click",()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderHomeCalendar(selectedTaskDate);});
 document.addEventListener("click",async event=>{
+  const calendarDay=event.target.closest("[data-calendar-date]");
+  if(calendarDay&&!calendarDay.dataset.openTab){
+    selectedTaskDate=calendarDay.dataset.calendarDate;
+    calendarMonth=new Date(selectedTaskDate+"T12:00:00");calendarMonth.setDate(1);
+    $("home-date").value=selectedTaskDate;
+    await loadTasks(selectedTaskDate);await loadAppointments();renderToday();return;
+  }
+  const btn=event.target.closest("[data-open-tab]");if(!btn)return;
+  const target=btn.dataset.openTab;
+  if(btn.dataset.calendarDate){
+    selectedTaskDate=btn.dataset.calendarDate;
+    calendarMonth=new Date(selectedTaskDate+"T12:00:00");calendarMonth.setDate(1);
+    $("home-date").value=selectedTaskDate;
+    await loadTasks(selectedTaskDate);await loadAppointments();
+    if(target==="family-messages"){selectedPostDate=selectedTaskDate;$("family-message-date").value=selectedPostDate;await loadFamilyMessages();}
+  }
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===target));
+  document.querySelectorAll(".tab-panel").forEach(x=>x.classList.add("hidden"));
+  show("tab-"+target);
+  if(target==="family-messages")await markFamilyMessagesRead();
+  const formId=btn.dataset.showForm;
+  if(formId){show(formId);if(formId==="task-form")$("task-date").value=selectedTaskDate;document.querySelectorAll("[data-toggle-form]").forEach(b=>{if(b.dataset.toggleForm===formId)b.setAttribute("aria-expanded","true");});$(formId).scrollIntoView({behavior:"smooth",block:"start"});}
+  if(btn.closest(".quick-create"))btn.closest(".quick-create").open=false;
+});
+
   const btn=event.target.closest("[data-open-tab]");if(!btn)return;
   const target=btn.dataset.openTab;
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===target));
@@ -452,7 +507,8 @@ async function loadTasks(dateValue=selectedTaskDate){
   const {data,error}=await supabase.from("care_tasks").select("*").eq("household_id",householdId).eq("is_active",true).order("scheduled_time",{ascending:true,nullsFirst:false});
   if(error){msg("task-message",error.message);return;}
   lastTaskDate=localDate();
-  tasks=(data||[]).filter(t=>taskOccursOn(t,selectedTaskDate));
+  calendarTasks=data||[];
+  tasks=calendarTasks.filter(t=>taskOccursOn(t,selectedTaskDate));
   const {data:logs}=await supabase.from("care_task_logs").select("*").eq("household_id",householdId).eq("task_date",selectedTaskDate).order("recorded_at",{ascending:false});
   const latest={}; for(const l of (logs||[])) if(!latest[l.task_id]) latest[l.task_id]=l;
   tasks=tasks.map(t=>({...t,todayLog:latest[t.id]}));
@@ -472,7 +528,7 @@ function taskOccursOn(task,dateValue){
 $("task-date").value=localDate();
 $("task-repeat").addEventListener("change",()=>{$("task-repeat-days").classList.toggle("hidden",$("task-repeat").value!=="weekly");});
 $("home-date").value=localDate();
-$("home-date").addEventListener("change",async()=>{selectedTaskDate=$("home-date").value||localDate();await loadTasks(selectedTaskDate);await loadAppointments();renderToday();renderHome();});
+$("home-date").addEventListener("change",async()=>{selectedTaskDate=$("home-date").value||localDate();calendarMonth=new Date(selectedTaskDate+"T12:00:00");calendarMonth.setDate(1);await loadTasks(selectedTaskDate);await loadAppointments();renderToday();});
 function refreshTaskMedicationSelect(){
   const profileId=$("task-profile").value,select=$("task-medication-select");
   if(!select)return;
