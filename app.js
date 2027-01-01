@@ -396,7 +396,7 @@ function taskOccursOn(task,dateValue){
   const date=new Date(dateValue+"T12:00:00"),start=new Date((task.scheduled_date||localDate(new Date(task.created_at)))+"T12:00:00");
   if(date<start)return false;
   if(!task.recurrence_rule)return dateValue===(task.scheduled_date||localDate(new Date(task.created_at)));
-  if(date<start||(task.recurrence_until&&dateValue>task.recurrence_until))return false;
+  if(task.recurrence_until&&dateValue>task.recurrence_until)return false;
   const f=task.recurrence_rule.frequency;
   if(f==="daily")return true;
   if(f==="weekly")return (task.recurrence_rule.weekdays||[]).includes((date.getDay()+6)%7);
@@ -406,7 +406,7 @@ function taskOccursOn(task,dateValue){
 $("task-date").value=localDate();
 $("task-repeat").addEventListener("change",()=>{$("task-repeat-days").classList.toggle("hidden",$("task-repeat").value!=="weekly");});
 $("home-date").value=localDate();
-$("home-date").addEventListener("change",async()=>{selectedTaskDate=$("home-date").value||localDate();await loadTasks(selectedTaskDate);renderToday();renderHome();});
+$("home-date").addEventListener("change",async()=>{selectedTaskDate=$("home-date").value||localDate();await loadTasks(selectedTaskDate);await loadAppointments();renderToday();renderHome();});
 function refreshTaskMedicationSelect(){
   const profileId=$("task-profile").value,select=$("task-medication-select");
   if(!select)return;
@@ -477,7 +477,7 @@ $("task-form").addEventListener("submit",async(e)=>{
   if(!taskTitle){msg("task-message","กรุณาระบุชื่องาน");return;}
   const payload={household_id:householdId,subject_profile_id:subject,title:taskTitle,category:$("task-category").value,medication_id:medicationId,scheduled_date:$("task-date").value||localDate(),scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,recurrence_rule:repeat==="none"?null:{frequency:repeat,weekdays},recurrence_until:$("task-repeat-until").value||null,created_by:user.id};
   const {error}=await supabase.from("care_tasks").insert(payload); if(error){if(createdMedication)await supabase.from("medications").delete().eq("id",medicationId).eq("household_id",householdId);msg("task-message",error.message);return;}
-  e.target.reset();$("task-date").value=localDate();refreshTaskMedicationSelect();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks(selectedTaskDate);renderToday();
+  e.target.reset();$("task-date").value=selectedTaskDate||localDate();refreshTaskMedicationSelect();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks(selectedTaskDate);renderToday();
 });
 
 
@@ -542,9 +542,8 @@ document.addEventListener("click",async(event)=>{
   if(edit){const chore=householdChores.find(c=>c.id===edit.dataset.editChore);if(!chore)return;
     const title=prompt("แก้ไขรายการ",chore.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่องาน");return;}
     const details=prompt("รายละเอียด",chore.details||"");if(details===null)return;
-    const assigned=prompt("รหัสประวัติผู้รับมอบหมาย (เว้นว่าง = ไม่ระบุ)",chore.assigned_profile_id||"");if(assigned===null)return;
     const due=prompt("กำหนดวันเวลา (YYYY-MM-DDTHH:mm) เว้นว่างได้",chore.due_at?String(chore.due_at).slice(0,16):"");if(due===null)return;
-    const {error}=await supabase.from("household_chores").update({title:title.trim(),details:details.trim()||null,assigned_profile_id:assigned.trim()||null,due_at:due.trim()?new Date(due).toISOString():null,updated_by:user.id}).eq("id",chore.id).eq("household_id",householdId);
+    const {error}=await supabase.from("household_chores").update({title:title.trim(),details:details.trim()||null,due_at:due.trim()?new Date(due).toISOString():null,updated_by:user.id}).eq("id",chore.id).eq("household_id",householdId);
     if(error){alert("แก้ไขรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
   }
   const del=event.target.closest("[data-delete-chore]");
