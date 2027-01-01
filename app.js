@@ -21,6 +21,7 @@ let editingMedicationId = null;
 let medicationLogs = [];
 let householdChores = [];
 let familyMessages = [];
+let calendarMessages = [];
 let selectedPostDate = localDate();
 let activeFamilyMessage = null;
 let members = [];
@@ -391,7 +392,7 @@ function homeEventsForDate(dateValue){
     care:calendarTasks.filter(t=>taskOccursOn(t,dateValue)).length,
     appointments:appointments.filter(a=>a.status==="scheduled"&&localDate(new Date(a.appointment_at))===dateValue).length,
     chores:householdChores.filter(c=>c.due_at&&localDate(new Date(c.due_at))===dateValue).length,
-    notes:familyMessages.filter(m=>localDate(new Date(m.created_at))===dateValue).length
+    notes:calendarMessages.filter(m=>localDate(new Date(m.created_at))===dateValue).length
   };
 }
 function renderHomeCalendar(selectedDate){
@@ -435,8 +436,9 @@ function renderHome(){
     '<div class="home-highlight-group"><h4>รายการที่ยังรอคนช่วย</h4>'+
       (choresForDate.map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+dateTime(c.due_at)+'</small></div><span class="chore-status '+c.status+'">'+(c.status==="in_progress"?"กำลังทำ":"รอทำ")+'</span><button type="button" class="mini-button" data-open-tab="household-chores" data-calendar-date="'+dateValue+'">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีรายการที่กำหนดไว้ในวันนี้</p>')+'</div>';
 }
-$("home-calendar-prev").addEventListener("click",()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);renderHomeCalendar(selectedTaskDate);});
-$("home-calendar-next").addEventListener("click",()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderHomeCalendar(selectedTaskDate);});
+async function changeHomeCalendarMonth(delta){calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+delta,1);selectedTaskDate=localDate(calendarMonth);$("home-date").value=selectedTaskDate;await loadTasks(selectedTaskDate);await loadAppointments();renderToday();}
+$("home-calendar-prev").addEventListener("click",()=>changeHomeCalendarMonth(-1));
+$("home-calendar-next").addEventListener("click",()=>changeHomeCalendarMonth(1));
 document.addEventListener("click",async event=>{
   const calendarDay=event.target.closest("[data-calendar-date]");
   if(calendarDay&&!calendarDay.dataset.openTab){
@@ -687,7 +689,7 @@ async function loadFamilyMessages(){
  const target=$("family-message-board");if(!target||!householdId)return;
  const {data:messages,error}=await supabase.from("family_messages").select("*").eq("household_id",householdId).order("created_at",{ascending:false}).limit(500);
  if(error){target.innerHTML='<p class="empty">โหลดโพสต์อิทไม่สำเร็จ: '+esc(error.message)+'</p>';return;}
- familyMessages=(messages||[]).filter(m=>localDate(new Date(m.created_at))===selectedPostDate);$("family-message-date").value=selectedPostDate;
+ calendarMessages=messages||[];familyMessages=calendarMessages.filter(m=>localDate(new Date(m.created_at))===selectedPostDate);$("family-message-date").value=selectedPostDate;
  if(!familyMessages.length){target.innerHTML='<div class="postit-board-empty">🌷<strong>วันนี้ยังไม่มีกระดาษโน้ต</strong><span>แปะข้อความแรกไว้ให้คนในบ้านได้เลย</span></div>';return;}
  const ids=familyMessages.map(m=>m.id);
  const [rr,pr,readr]=await Promise.all([supabase.from("family_message_recipients").select("*").in("message_id",ids),supabase.from("family_message_replies").select("*").in("message_id",ids).order("created_at",{ascending:true}),supabase.from("family_message_reads").select("message_id,last_read_at").eq("household_id",householdId).eq("user_id",user.id).in("message_id",ids)]);
