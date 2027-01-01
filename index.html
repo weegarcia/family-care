@@ -69,15 +69,13 @@
       <p id="app-notice" class="message" aria-live="polite"></p>
 
       <section id="tab-home" class="tab-panel">
-        <div class="section-heading"><div><p class="eyebrow">OUR FAMILY</p><h2>บ้านของเรา</h2></div><div class="heading-actions"><span id="home-date" class="muted"></span><details class="quick-create"><summary class="add-button">+ สร้างข้อมูล</summary><div class="quick-create-menu"><button type="button" data-open-tab="family-messages" data-show-form="family-message-form">โพสต์อิท</button><button type="button" data-open-tab="today" data-show-form="task-form">กิจวัตร / ดูแล</button><button type="button" data-open-tab="household-chores" data-show-form="household-chore-form">ขอวานนิดนึงนะ</button><button type="button" data-open-tab="appointments" data-show-form="appointment-form">นัดหมาย</button><button type="button" data-open-tab="medicines" data-show-form="medicine-form">ทะเบียนยา</button></div></details></div></div>
+        <div class="section-heading"><div><p class="eyebrow">OUR FAMILY</p><h2>บ้านของเรา</h2></div><div class="heading-actions"><label class="home-date-picker">ดูวันที่ <input id="home-date" type="date"><span id="home-date-label" class="muted"></span></label><details class="quick-create"><summary class="add-button">+ สร้างข้อมูล</summary><div class="quick-create-menu"><button type="button" data-open-tab="family-messages" data-show-form="family-message-form">โพสต์อิท</button><button type="button" data-open-tab="today" data-show-form="task-form">กิจวัตร / ดูแล</button><button type="button" data-open-tab="household-chores" data-show-form="household-chore-form">ขอวานนิดนึงนะ</button><button type="button" data-open-tab="appointments" data-show-form="appointment-form">นัดหมาย</button><button type="button" data-open-tab="medicines" data-show-form="medicine-form">ทะเบียนยา</button></div></details></div></div>
         <p class="home-welcome">พื้นที่กลางของบ้าน ไว้ดูเรื่องสำคัญและช่วยกันดูแลกันในแต่ละวัน ♡</p>
         <div class="summary-grid">
           <article class="summary-card member-summary"><span>สมาชิกในบ้าน</span><div id="member-preview" class="member-preview"><span class="muted">กำลังโหลด…</span></div></article>
-          <article class="summary-card task-progress-card"><span>ความคืบหน้าวันนี้</span><strong id="home-task-progress">0 / 0</strong><div class="task-progress-track"><span id="home-task-progress-bar"></span></div><small id="home-task-progress-note">ทำแล้ว 0 · เหลือ 0</small></article>
-          <article class="summary-card"><span>นัดที่กำลังจะถึง</span><strong id="home-appointment-total">0</strong></article>
-          <button class="summary-card summary-action" type="button" data-open-tab="household-chores"><span>รายการที่ขอวาน</span><strong id="home-chores-total">0</strong><small>แตะเพื่อดูรายการ</small></button>
+          
         </div>
-        <div class="panel"><div class="section-heading"><div><p class="eyebrow">TODAY</p><h3>เรื่องที่ควรรู้วันนี้</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้ารายการที่ต้องทำ</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
+        <div class="panel"><div class="section-heading"><div><p class="eyebrow">SELECTED DATE</p><h3>เรื่องที่ควรรู้ในวันที่เลือก</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้ารายการที่ต้องทำ</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
         
       </section>
 
@@ -88,6 +86,7 @@
           <h3 class="full">เพิ่มกิจวัตรหรือรายการดูแล</h3>
           <label>ประวัติของใคร<select id="task-profile" required><option value="">เลือกประวัติสมาชิก</option></select></label>
           <label>ชื่องาน<input id="task-title" maxlength="160" placeholder="เช่น เตรียมอาหารเช้า" required></label>
+          <label>เริ่มทำวันที่<input id="task-date" type="date" required></label>
           <label>ประเภท<select id="task-category"><option value="meal">อาหาร</option><option value="medication">ยา</option><option value="hygiene">เช็ดตัว / สุขอนามัย</option><option value="bathroom">ช่วยเข้าห้องน้ำ</option><option value="shopping">ซื้อของ</option><option value="cooking">ทำอาหาร</option><option value="hospital_call">ติดต่อโรงพยาบาล</option><option value="other">อื่น ๆ</option></select></label>
 <div id="task-medication-fields" class="full hidden">
   <label>เลือกยาจากคลังยา<select id="task-medication-select"><option value="">เลือกยาที่บันทึกไว้</option><option value="__new__">＋ เพิ่มยาใหม่เข้าคลังยา</option></select></label>
@@ -107,7 +106,7 @@
           <fieldset class="full recurrence-field"><legend>ทำซ้ำ (ถ้าต้องการ)</legend><label>ความถี่<select id="task-repeat"><option value="none">ไม่ทำซ้ำ</option><option value="daily">ทุกวัน</option><option value="weekly">ทุกสัปดาห์ · เลือกวัน</option><option value="monthly">ทุกเดือน</option></select></label><div id="task-repeat-days" class="weekday-picker hidden"><label><input type="checkbox" value="0"> จ.</label><label><input type="checkbox" value="1"> อ.</label><label><input type="checkbox" value="2"> พ.</label><label><input type="checkbox" value="3"> พฤ.</label><label><input type="checkbox" value="4"> ศ.</label><label><input type="checkbox" value="5"> ส.</label><label><input type="checkbox" value="6"> อา.</label></div><label>ทำซ้ำถึงวันที่ (เว้นว่าง = ไม่กำหนด)<input id="task-repeat-until" type="date"></label></fieldset>
           <button class="primary full" type="submit">บันทึกกิจวัตร</button><p id="task-message" class="message full" aria-live="polite"></p>
         </form>
-        <div class="panel"><h3>รายการที่ต้องทำวันนี้</h3><div id="today-task-filters" class="task-filters" aria-label="กรองงานตามสมาชิก"></div><div id="task-list" class="stack-list"><p class="empty">ยังไม่มีรายการที่ต้องทำ</p></div><details class="task-done-details"><summary class="fold-summary">ดูรายการที่ทำเสร็จแล้ว</summary><div id="today-task-done" class="stack-list"><p class="empty">ยังไม่มีรายการที่เสร็จแล้ว</p></div></details></div>
+        <div class="panel"><h3>รายการที่ต้องทำในวันที่เลือก</h3><div id="today-task-filters" class="task-filters" aria-label="กรองงานตามสมาชิก"></div><div id="task-list" class="stack-list"><p class="empty">ยังไม่มีรายการที่ต้องทำ</p></div><details class="task-done-details"><summary class="fold-summary">ดูรายการที่ทำเสร็จแล้ว</summary><div id="today-task-done" class="stack-list"><p class="empty">ยังไม่มีรายการที่เสร็จแล้ว</p></div></details></div>
         <div class="panel"><h3>นัดที่กำลังจะถึง</h3><div id="upcoming-appointments" class="stack-list"><p class="empty">ยังไม่มีนัด</p></div></div>
       </section>
 
@@ -124,7 +123,7 @@
           <p id="chore-message" class="message full" aria-live="polite"></p>
         </form>
         <div class="panel"><div class="section-heading"><h3>รายการที่ยังต้องทำ</h3><span id="chore-open-total" class="muted">0 รายการ</span></div><div id="household-chore-list" class="stack-list"><p class="empty">กำลังโหลดงานบ้าน…</p></div></div>
-        <div class="panel"><details id="chore-done-details"><summary class="fold-summary">รายการที่เสร็จแล้ว <span id="chore-done-total" class="muted">0 รายการ</span></summary><label class="history-date-label">ดูรายการของวันที่ <input id="chore-history-date" type="date"></label><div id="household-chore-done" class="stack-list"><p class="empty">ยังไม่มีรายการที่เสร็จแล้ว</p></div></details></div>
+        <div class="panel"><details id="chore-done-details"><summary class="fold-summary">รายการที่ปิดแล้ว <span id="chore-done-total" class="muted">0 รายการ</span></summary><label class="history-date-label">ดูรายการของวันที่ <input id="chore-history-date" type="date"></label><div id="household-chore-done" class="stack-list"><p class="empty">ยังไม่มีรายการที่เสร็จแล้ว</p></div></details></div>
       </section>
 
 
@@ -191,7 +190,7 @@
       <div class="profile-dialog-head"><div><p class="eyebrow">FAMILY PROFILES</p><h2 id="profile-dialog-title">ประวัติสมาชิกในบ้าน</h2></div><button id="profile-close" class="dialog-close" type="button" aria-label="ปิดหน้าต่าง">ปิด</button></div>
       <p class="dialog-intro">เพิ่มประวัติและตั้งค่าว่าใครดูหรือจัดการข้อมูลของแต่ละคนได้</p>
       <div class="panel profile-create-panel">
-        <form id="profile-form" class="form-grid"><label>ชื่อสมาชิก<input id="profile-name" maxlength="80" placeholder="เช่น ตา, แม่, พ่อ" required></label><label>รูปแทน<select id="profile-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option></select></label><button class="primary full" type="submit">สร้างประวัติสมาชิก</button><p id="profile-message" class="message full" aria-live="polite"></p></form>
+        <form id="profile-form" class="form-grid"><label>ชื่อสมาชิก<input id="profile-name" maxlength="80" placeholder="เช่น ตา, แม่, พ่อ" required></label><label>ไอคอนประจำตัว<select id="profile-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option><option value="moon">🌙 พระจันทร์</option><option value="leaf">🍃 ใบไม้</option><option value="home">🏡 บ้าน</option><option value="paw">🐾 รอยเท้า</option><option value="cloud">☁️ เมฆ</option></select></label><label>สีธีมประจำตัว<select id="profile-theme-color"><option value="#F6DCE5">ชมพูพาสเทล</option><option value="#F8E1C8">พีชอ่อน</option><option value="#F7E9A8">เหลืองวานิลลา</option><option value="#DDECCF">เขียวมิ้นต์</option><option value="#CDEBE2">เขียวทะเล</option><option value="#D8EAF7">ฟ้าอ่อน</option><option value="#D8DDF6">ลาเวนเดอร์</option><option value="#E8D8F2">ม่วงไลแลค</option><option value="#F4D8D9">โรส</option><option value="#E6E0D5">ครีมทราย</option></select></label><button class="primary full" type="submit">สร้างประวัติสมาชิก</button><p id="profile-message" class="message full" aria-live="polite"></p></form>
       </div>
       <div id="profile-list" class="profile-list"></div>
     </dialog>

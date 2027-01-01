@@ -12,6 +12,7 @@ let isSignup = false;
 let tasks = [];
 const localDate = (d=new Date()) => { const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,"0"); const day=String(d.getDate()).padStart(2,"0"); return `${y}-${m}-${day}`; };
 let lastTaskDate = localDate();
+let selectedTaskDate = localDate();
 let appointments = [];
 let medications = [];
 let medicationLogs = [];
@@ -207,7 +208,7 @@ async function refreshAll(){await loadMembers(); await Promise.all([loadTasks(),
 
 async function loadMembers(){
   const [profilesResult,usersResult,permissionsResult]=await Promise.all([
-    supabase.from("family_profiles").select("id,display_name,avatar_key,auth_user_id,created_at").eq("household_id",householdId).order("created_at",{ascending:true}),
+    supabase.from("family_profiles").select("id,display_name,avatar_key,theme_color,auth_user_id,created_at").eq("household_id",householdId).order("created_at",{ascending:true}),
     supabase.from("household_members").select("user_id,role").eq("household_id",householdId).order("joined_at",{ascending:true}),
     supabase.from("family_profile_permissions").select("profile_id,member_user_id,can_view,can_manage").eq("household_id",householdId)
   ]);
@@ -242,12 +243,40 @@ async function loadMembers(){
     if(error){msg("profile-message",error.message);return;}
     msg("profile-message","เปลี่ยนชื่อแล้ว",true);await loadMembers();
   }));
+  document.querySelectorAll("[data-profile-style]").forEach(form=>form.addEventListener("submit",async e=>{
+    e.preventDefault();const profileId=form.dataset.profileStyle;
+    const avatar_key=form.elements.avatar_key.value,theme_color=form.elements.theme_color.value;
+    if(!Object.hasOwn(profileAvatars,avatar_key)||!profileThemes.some(t=>t.value===theme_color)){msg("profile-message","เลือกไอคอนหรือสีที่กำหนดไว้เท่านั้น");return;}
+    const button=form.querySelector('button[type="submit"]');button.disabled=true;
+    try{const {error}=await supabase.from("family_profiles").update({avatar_key,theme_color}).eq("id",profileId);if(error)throw error;msg("profile-message","บันทึกไอคอนและสีแล้ว",true);await loadMembers();}
+    catch(err){msg("profile-message",err.message||"บันทึกไม่สำเร็จ");}
+    finally{button.disabled=false;}
+  }));
   document.querySelectorAll("[data-create-invite]").forEach(button=>button.addEventListener("click",()=>createProfileInvite(button.dataset.createInvite,button)));
   document.querySelectorAll("[data-copy-profile-invite]").forEach(button=>button.addEventListener("click",async()=>{
     const input=$("profile-invite-url-"+button.dataset.copyProfileInvite);
     try{await navigator.clipboard.writeText(input.value);msg("profile-message","คัดลอกลิงก์แล้ว",true);}
     catch{input.focus();input.select();msg("profile-message","เลือกคัดลอกลิงก์ได้เลย");}
   }));
+}
+const profileThemes=[
+  {value:"#F6DCE5",name:"ชมพูพาสเทล"},
+  {value:"#F8E1C8",name:"พีชอ่อน"},
+  {value:"#F7E9A8",name:"เหลืองวานิลลา"},
+  {value:"#DDECCF",name:"เขียวมิ้นต์"},
+  {value:"#CDEBE2",name:"เขียวทะเล"},
+  {value:"#D8EAF7",name:"ฟ้าอ่อน"},
+  {value:"#D8DDF6",name:"ลาเวนเดอร์"},
+  {value:"#E8D8F2",name:"ม่วงไลแลค"},
+  {value:"#F4D8D9",name:"โรส"},
+  {value:"#E6E0D5",name:"ครีมทราย"}
+];
+const profileAvatars={heart:"♡",flower:"🌷",sun:"☀️",star:"⭐",cat:"🐱",dog:"🐶",person:"☺️",moon:"🌙",leaf:"🍃",home:"🏡",paw:"🐾",cloud:"☁️"};
+function profileThemeOptions(selected){
+ return profileThemes.map(t=>'<option value="'+t.value+'" '+((selected||"#F6DCE5")===t.value?"selected":"")+'>'+t.name+'</option>').join("");
+}
+function profileAvatarOptions(selected){
+ return Object.entries(profileAvatars).map(([key,glyph])=>'<option value="'+key+'" '+((selected||"heart")===key?"selected":"")+'>'+glyph+' '+({heart:"หัวใจ",flower:"ดอกไม้",sun:"พระอาทิตย์",star:"ดาว",cat:"แมว",dog:"สุนัข",person:"คน",moon:"พระจันทร์",leaf:"ใบไม้",home:"บ้าน",paw:"รอยเท้า",cloud:"เมฆ"}[key])+'</option>').join("");
 }
 function profilePermissionHtml(profile){
   const perms=profilePermissions.filter(p=>p.profile_id===profile.id);
@@ -257,8 +286,10 @@ function profilePermissionHtml(profile){
     return '<div class="permission-row"><strong>'+esc(u.display_name)+'</strong><label><input type="checkbox" data-view-user="'+u.user_id+'" '+(p?.can_view?'checked':'')+'> ดูข้อมูล</label><label><input type="checkbox" data-manage-user="'+u.user_id+'" '+(p?.can_manage?'checked':'')+'> จัดการ</label></div>';
   }).join("")+'</div><button type="button" class="mini-button" data-save-permissions="'+profile.id+'">บันทึกสิทธิ์</button></details>':'<small class="muted">สิทธิ์เข้าถึงตามที่ได้รับ</small>';
   const rename=profile.canManage?'<form class="profile-rename" data-rename-profile="'+profile.id+'"><input data-rename-value maxlength="80" value="'+esc(profile.display_name)+'" aria-label="ชื่อสมาชิก"><button type="submit" class="mini-button">เปลี่ยนชื่อ</button></form>':'';
+  const styleEditor=profile.canManage?'<form class="profile-style-form" data-profile-style="'+profile.id+'"><label>ไอคอนประจำตัว<select name="avatar_key">'+profileAvatarOptions(profile.avatar_key)+'</select></label><label>สีประจำตัว<select name="theme_color">'+profileThemeOptions(profile.theme_color)+'</select></label><button type="submit" class="mini-button">บันทึกไอคอนและสี</button></form>':'';
   const invite=profile.canManage&&!profile.auth_user_id?'<div class="profile-invite"><button type="button" class="mini-button" data-create-invite="'+profile.id+'">สร้างลิงก์ให้สมาชิกเข้าใช้</button><div id="profile-invite-'+profile.id+'" class="hidden"><input id="profile-invite-url-'+profile.id+'" readonly aria-label="ลิงก์เชื่อมบัญชี"><button type="button" class="mini-button" data-copy-profile-invite="'+profile.id+'">คัดลอกลิงก์</button></div></div>':'';
-  return '<article class="profile-card" data-profile-permissions="'+profile.id+'"><div class="member-row"><span class="member-avatar">☺</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+invite+controls+'</article>';
+  const avatar=profileAvatars[profile.avatar_key]||"☺",theme=profileThemes.some(t=>t.value===profile.theme_color)?profile.theme_color:"#F6DCE5";
+  return '<article class="profile-card" data-profile-permissions="'+profile.id+'" style="--profile-theme:'+theme+'"><div class="member-row"><span class="member-avatar">'+avatar+'</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+styleEditor+invite+controls+'</article>';
 }
 function populateProfileSelects(){
   const editable=members.filter(p=>p.canManage);
@@ -311,21 +342,22 @@ $("profile-form").addEventListener("submit",async(e)=>{
   if(!name){msg("profile-message","ใส่ชื่อก่อนนะ");return;}
   const button=e.submitter||$("profile-form").querySelector("button[type=submit]");button.disabled=true;
   try{
-    const {error}=await supabase.rpc("create_family_profile",{p_household_id:householdId,p_display_name:name,p_avatar_key:$("profile-avatar").value});
+    const {data:profileId,error}=await supabase.rpc("create_family_profile",{p_household_id:householdId,p_display_name:name,p_avatar_key:$("profile-avatar").value});
     if(error)throw error;
+    const {error:styleError}=await supabase.from("family_profiles").update({theme_color:$("profile-theme-color").value}).eq("id",profileId);
+    if(styleError)throw styleError;
     e.target.reset();msg("profile-message","สร้างประวัติสมาชิกแล้ว",true);await loadMembers();
   }catch(err){msg("profile-message",err.message||"สร้างประวัติไม่สำเร็จ");}
   finally{button.disabled=false;}
 });
 function renderHome(){
-  const today=new Date();
-  $("home-date").textContent=today.toLocaleDateString("th-TH",{dateStyle:"long"});
-  const doneCount=tasks.filter(t=>t.todayLog?.status==="done").length;
+  const dateValue=selectedTaskDate||localDate();
+  $("home-date").value=dateValue;
+  $("home-date-label").textContent=new Date(dateValue+"T12:00:00").toLocaleDateString("th-TH",{dateStyle:"long"});
   updateTaskProgress();
-  $("home-appointment-total").textContent=appointments.length;
-  $("home-chores-total").textContent=householdChores.filter(c=>c.status!=="done").length;
   const upcomingTasks=tasks.filter(t=>t.todayLog?.status!=="done").slice(0,4);
-  const upcomingAppointments=appointments.slice(0,3);
+  const upcomingAppointments=appointments.filter(a=>localDate(new Date(a.appointment_at))===dateValue&&a.status==="scheduled").slice(0,3);
+  const choresForDate=householdChores.filter(c=>(c.status==="pending"||c.status==="in_progress")&&c.due_at&&localDate(new Date(c.due_at))===dateValue).slice(0,4);
   const taskRows=upcomingTasks.map(t=>{
     const owner=members.find(p=>p.id===t.subject_profile_id)?.display_name||"ไม่ระบุประวัติ";
     const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
@@ -339,7 +371,7 @@ function renderHome(){
     '<div class="home-highlight-group"><h4>รายการดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>รายการที่ยังรอคนช่วย</h4>'+
-      (householdChores.filter(c=>c.status!=="done").slice(0,4).map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+(c.due_at?dateTime(c.due_at):"ไม่กำหนดเวลา")+'</small></div><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>')+'</div>';
+      (choresForDate.map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+dateTime(c.due_at)+'</small></div><span class="chore-status '+c.status+'">'+(c.status==="in_progress"?"กำลังทำ":"รอทำ")+'</span><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีรายการที่กำหนดไว้ในวันนี้</p>')+'</div>';
 }
 document.addEventListener("click",async event=>{
   const btn=event.target.closest("[data-open-tab]");if(!btn)return;
@@ -349,7 +381,7 @@ document.addEventListener("click",async event=>{
   show("tab-"+target);
   if(target==="family-messages")await markFamilyMessagesRead();
   const formId=btn.dataset.showForm;
-  if(formId){show(formId);document.querySelectorAll("[data-toggle-form]").forEach(b=>{if(b.dataset.toggleForm===formId)b.setAttribute("aria-expanded","true");});$(formId).scrollIntoView({behavior:"smooth",block:"start"});}
+  if(formId){show(formId);if(formId==="task-form")$("task-date").value=selectedTaskDate;document.querySelectorAll("[data-toggle-form]").forEach(b=>{if(b.dataset.toggleForm===formId)b.setAttribute("aria-expanded","true");});$(formId).scrollIntoView({behavior:"smooth",block:"start"});}
   if(btn.closest(".quick-create"))btn.closest(".quick-create").open=false;
 });
 document.addEventListener("click",event=>{
@@ -358,7 +390,7 @@ document.addEventListener("click",event=>{
   const opening=form.classList.contains("hidden");
   form.classList.toggle("hidden",!opening);
   btn.setAttribute("aria-expanded",String(opening));
-  if(opening)form.scrollIntoView({behavior:"smooth",block:"start"});
+  if(opening){if(btn.dataset.toggleForm==="task-form")$("task-date").value=selectedTaskDate;form.scrollIntoView({behavior:"smooth",block:"start"});}
 });
 function renderTaskFilters(){
   const profiles=members.filter(p=>p.canView||p.canManage);
@@ -381,27 +413,32 @@ function renderTaskLists(){
   document.querySelectorAll("[data-done]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.done,"done")));
   document.querySelectorAll("[data-pending]").forEach(b=>b.addEventListener("click",()=>logTask(b.dataset.pending,"pending")));
 }
-async function loadTasks(){
+async function loadTasks(dateValue=selectedTaskDate){
+  selectedTaskDate=dateValue||localDate();
   const {data,error}=await supabase.from("care_tasks").select("*").eq("household_id",householdId).eq("is_active",true).order("scheduled_time",{ascending:true,nullsFirst:false});
   if(error){msg("task-message",error.message);return;}
   lastTaskDate=localDate();
-  tasks=(data||[]).filter(t=>taskOccursOn(t,lastTaskDate));
-  const {data:logs}=await supabase.from("care_task_logs").select("*").eq("household_id",householdId).eq("task_date",localDate()).order("recorded_at",{ascending:false});
+  tasks=(data||[]).filter(t=>taskOccursOn(t,selectedTaskDate));
+  const {data:logs}=await supabase.from("care_task_logs").select("*").eq("household_id",householdId).eq("task_date",selectedTaskDate).order("recorded_at",{ascending:false});
   const latest={}; for(const l of (logs||[])) if(!latest[l.task_id]) latest[l.task_id]=l;
   tasks=tasks.map(t=>({...t,todayLog:latest[t.id]}));
   renderTaskLists();
 }
 function taskOccursOn(task,dateValue){
-  if(!task.recurrence_rule)return true;
-  const date=new Date(dateValue+"T12:00:00"),start=new Date(localDate(new Date(task.created_at))+"T12:00:00");
-  if(date<start||(task.recurrence_until&&dateValue>task.recurrence_until))return false;
+  const date=new Date(dateValue+"T12:00:00"),start=new Date((task.scheduled_date||localDate(new Date(task.created_at)))+"T12:00:00");
+  if(date<start)return false;
+  if(!task.recurrence_rule)return dateValue===(task.scheduled_date||localDate(new Date(task.created_at)));
+  if(task.recurrence_until&&dateValue>task.recurrence_until)return false;
   const f=task.recurrence_rule.frequency;
   if(f==="daily")return true;
   if(f==="weekly")return (task.recurrence_rule.weekdays||[]).includes((date.getDay()+6)%7);
   if(f==="monthly")return date.getDate()===start.getDate();
   return true;
 }
+$("task-date").value=localDate();
 $("task-repeat").addEventListener("change",()=>{$("task-repeat-days").classList.toggle("hidden",$("task-repeat").value!=="weekly");});
+$("home-date").value=localDate();
+$("home-date").addEventListener("change",async()=>{selectedTaskDate=$("home-date").value||localDate();await loadTasks(selectedTaskDate);await loadAppointments();renderToday();renderHome();});
 function refreshTaskMedicationSelect(){
   const profileId=$("task-profile").value,select=$("task-medication-select");
   if(!select)return;
@@ -425,10 +462,27 @@ function taskHtml(t){
   const status=t.todayLog?.status==="done"?"ทำแล้ว":t.todayLog?.status==="postponed"?"เลื่อน":t.todayLog?.status==="uncertain"?"ไม่แน่ใจ":"ยังไม่บันทึก";
   const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
   const subjectName=members.find(p=>p.id===t.subject_profile_id)?.display_name||(t.subject_profile_id?"ไม่ทราบชื่อ":"ประวัติเดิม");
-  return `<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>${esc(t.title)}</strong><span class="task-owner">ของ ${esc(subjectName)}</span></div><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div>${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}</div></div>`;
+  return `<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>${esc(t.title)}</strong><span class="task-owner">ของ ${esc(subjectName)}</span></div><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div class="chore-actions">${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}<button type="button" class="mini-button" data-edit-task="${t.id}">แก้ไข</button><button type="button" class="mini-button" data-archive-task="${t.id}">ลบ</button></div></div>`;
 }
+document.addEventListener("click",async event=>{
+ const editTask=event.target.closest("[data-edit-task]");
+ if(editTask){const task=tasks.find(t=>t.id===editTask.dataset.editTask);if(!task)return;
+  if(task.todayLog?.status==="done"){alert("รายการนี้ทำเสร็จแล้ว แก้ไขไม่ได้เพื่อรักษาประวัติ");return;}
+  const title=prompt("แก้ไขชื่อกิจวัตร",task.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่อรายการ");return;}
+  const date=prompt("เริ่มทำวันที่ (YYYY-MM-DD)",task.scheduled_date||selectedTaskDate);if(date===null)return;
+  const time=prompt("เวลา (HH:mm) เว้นว่างได้",task.scheduled_time||"");if(time===null)return;
+  const details=prompt("รายละเอียดเพิ่มเติม",task.details||"");if(details===null)return;
+  const {error}=await supabase.from("care_tasks").update({title:title.trim(),scheduled_date:date,scheduled_time:time.trim()||null,details:details.trim()||null,updated_by:user.id}).eq("id",task.id).eq("household_id",householdId).eq("is_active",true);
+  if(error){alert("แก้ไขกิจวัตรไม่สำเร็จ: "+error.message);return;}await loadTasks(selectedTaskDate);renderToday();return;
+ }
+ const archiveTask=event.target.closest("[data-archive-task]");
+ if(archiveTask){const task=tasks.find(t=>t.id===archiveTask.dataset.archiveTask);if(!task||!confirm("ยืนยันลบ/ปิดรายการนี้? ประวัติที่บันทึกไว้จะยังคงอยู่"))return;
+  const {error}=await supabase.from("care_tasks").update({is_active:false,updated_by:user.id}).eq("id",task.id).eq("household_id",householdId);
+  if(error){alert("ปิดรายการไม่สำเร็จ: "+error.message);return;}await loadTasks(selectedTaskDate);renderToday();
+ }
+});
 async function logTask(id,status){
-  const {error}=await supabase.from("care_task_logs").insert({household_id:householdId,task_id:id,task_date:localDate(),status,completed_by:status==="done"?user.id:null,recorded_by:user.id});
+  const {error}=await supabase.from("care_task_logs").insert({household_id:householdId,task_id:id,task_date:selectedTaskDate,status,completed_by:status==="done"?user.id:null,recorded_by:user.id});
   if(error){alert("บันทึกไม่สำเร็จ: "+error.message);return;} await loadTasks(); renderToday();
 }
 $("task-form").addEventListener("submit",async(e)=>{
@@ -453,9 +507,9 @@ $("task-form").addEventListener("submit",async(e)=>{
   const selectedMed=medications.find(m=>m.id===medicationId);
   const taskTitle=$("task-title").value.trim()||(selectedMed?.thai_name||selectedMed?.english_name||selectedMed?.generic_name||"");
   if(!taskTitle){msg("task-message","กรุณาระบุชื่องาน");return;}
-  const payload={household_id:householdId,subject_profile_id:subject,title:taskTitle,category:$("task-category").value,medication_id:medicationId,scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,recurrence_rule:repeat==="none"?null:{frequency:repeat,weekdays},recurrence_until:$("task-repeat-until").value||null,created_by:user.id};
+  const payload={household_id:householdId,subject_profile_id:subject,title:taskTitle,category:$("task-category").value,medication_id:medicationId,scheduled_date:$("task-date").value||localDate(),scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,recurrence_rule:repeat==="none"?null:{frequency:repeat,weekdays},recurrence_until:$("task-repeat-until").value||null,created_by:user.id};
   const {error}=await supabase.from("care_tasks").insert(payload); if(error){if(createdMedication)await supabase.from("medications").delete().eq("id",medicationId).eq("household_id",householdId);msg("task-message",error.message);return;}
-  e.target.reset();refreshTaskMedicationSelect();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks();renderToday();
+  e.target.reset();$("task-date").value=selectedTaskDate||localDate();refreshTaskMedicationSelect();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks(selectedTaskDate);renderToday();
 });
 
 
@@ -472,22 +526,22 @@ async function loadHouseholdChores(){
 }
 function householdChoreHtml(chore){
   const assignee=members.find(p=>p.id===chore.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย";
-  const status=chore.status==="done"?"เสร็จแล้ว":chore.status==="in_progress"?"กำลังทำ":"รอทำ";
+  const status=({pending:"รอทำ",in_progress:"กำลังทำ",done:"ทำเสร็จแล้ว",not_done:"ไม่ทำ"})[chore.status]||"รอทำ";
   const actions=chore.status==="pending"
-    ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="in_progress">เริ่มทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">เสร็จแล้ว</button>'
+    ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="in_progress">เริ่มทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">ทำเสร็จแล้ว</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="not_done">ไม่ทำ</button>'
     :chore.status==="in_progress"
-      ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">เสร็จแล้ว</button>'
+      ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">กลับไปรอทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">ทำเสร็จแล้ว</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="not_done">ไม่ทำ</button>'
       :'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">เปิดงานอีกครั้ง</button>';
-  return '<div class="list-item chore-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(chore.title)+'</strong><span class="chore-status '+chore.status+'">'+status+'</span></div><small>มอบหมายให้ '+esc(assignee)+' · '+(chore.due_at?dateTime(chore.due_at):"ไม่กำหนดเวลา")+(chore.details?"<br>"+esc(chore.details):"")+'</small></div><div class="chore-actions">'+actions+'</div></div>';
+  return '<div class="list-item chore-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(chore.title)+'</strong><span class="chore-status '+chore.status+'">'+status+'</span></div><small>มอบหมายให้ '+esc(assignee)+' · '+(chore.due_at?dateTime(chore.due_at):"ไม่กำหนดเวลา")+(chore.details?"<br>"+esc(chore.details):"")+'</small></div><div class="chore-actions">'+actions+'<button type="button" class="mini-button" data-edit-chore="'+chore.id+'">แก้ไข</button>'+(chore.status==="pending"?'<button type="button" class="mini-button" data-delete-chore="'+chore.id+'">ลบ</button>':'')+'</div></div>';
 }
 function renderHouseholdChores(){
-  const open=householdChores.filter(c=>c.status!=="done");
+  const open=householdChores.filter(c=>c.status==="pending"||c.status==="in_progress");
   const selectedDate=$("chore-history-date")?.value||localDate();
-  const done=householdChores.filter(c=>c.status==="done"&&localDate(new Date(c.completed_at||c.updated_at||c.created_at))===selectedDate);
+  const closed=householdChores.filter(c=>(c.status==="done"||c.status==="not_done")&&localDate(new Date(c.completed_at||c.updated_at||c.created_at))===selectedDate);
   $("chore-open-total").textContent=open.length+" รายการ";
-  $("household-chore-list").innerHTML=open.length?open.map(householdChoreHtml).join(""):'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>';
-  $("chore-done-total").textContent=done.length+" รายการ";
-  $("household-chore-done").innerHTML=done.length?done.map(householdChoreHtml).join(""):'<p class="empty">วันนี้ยังไม่มีรายการที่เสร็จแล้ว</p>';
+  $("household-chore-list").innerHTML=open.length?open.map(householdChoreHtml).join(""):'<p class="empty">ไม่มีรายการที่รอทำหรือกำลังทำ</p>';
+  $("chore-done-total").textContent=closed.length+" รายการ";
+  $("household-chore-done").innerHTML=closed.length?closed.map(householdChoreHtml).join(""):'<p class="empty">ยังไม่มีรายการที่ปิดในวันที่เลือก</p>';
 }
 $("chore-history-date").value=localDate();
 $("chore-history-date").addEventListener("change",renderHouseholdChores);
@@ -516,13 +570,32 @@ $("household-chore-form").addEventListener("submit",async(e)=>{
   finally{button.disabled=false;}
 });
 document.addEventListener("click",async(event)=>{
+  const edit=event.target.closest("[data-edit-chore]");
+  if(edit){const chore=householdChores.find(c=>c.id===edit.dataset.editChore);if(!chore)return;
+    const title=prompt("แก้ไขรายการ",chore.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่องาน");return;}
+    const details=prompt("รายละเอียด",chore.details||"");if(details===null)return;
+    const choices=members.map((p,i)=>(i+1)+". "+p.display_name).join("\n");
+    const currentAssignee=members.findIndex(p=>p.id===chore.assigned_profile_id);
+    const assigneeChoice=prompt("มอบหมายให้ใคร? พิมพ์เลข 0 หากไม่ระบุ\n0. ไม่ระบุ\n"+choices,String(currentAssignee<0?0:currentAssignee+1));if(assigneeChoice===null)return;
+    const assigneeIndex=Number(assigneeChoice),assignedProfileId=assigneeIndex===0?null:members[assigneeIndex-1]?.id;
+    if(!Number.isInteger(assigneeIndex)||assigneeIndex<0||assigneeIndex>members.length){alert("เลือกผู้รับมอบหมายไม่ถูกต้อง");return;}
+    const due=prompt("กำหนดวันเวลา (YYYY-MM-DDTHH:mm) เว้นว่างได้",chore.due_at?localDateTimeValue(new Date(chore.due_at)):"");if(due===null)return;
+    const {error}=await supabase.from("household_chores").update({title:title.trim(),details:details.trim()||null,assigned_profile_id:assignedProfileId,due_at:due.trim()?new Date(due).toISOString():null,updated_by:user.id}).eq("id",chore.id).eq("household_id",householdId);
+    if(error){alert("แก้ไขรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
+  }
+  const del=event.target.closest("[data-delete-chore]");
+  if(del){const chore=householdChores.find(c=>c.id===del.dataset.deleteChore);if(!chore||chore.status!=="pending")return;
+    if(!confirm("ยืนยันลบรายการนี้ถาวรหรือไม่?"))return;
+    const {error}=await supabase.from("household_chores").delete().eq("id",chore.id).eq("household_id",householdId).eq("status","pending");
+    if(error){alert("ลบรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
+  }
   const button=event.target.closest("[data-chore-status]");
   if(!button)return;
   const id=button.dataset.choreStatus,next=button.dataset.nextStatus;
   button.disabled=true;
   try{
     const {data,error}=await supabase.from("household_chores")
-      .update({status:next,updated_by:user.id,completed_at:next==="done"?new Date().toISOString():null})
+      .update({status:next,updated_by:user.id,completed_at:(next==="done"||next==="not_done")?new Date().toISOString():null})
       .eq("id",id).eq("household_id",householdId)
       .select("id").maybeSingle();
     if(error)throw error;
@@ -661,15 +734,34 @@ document.addEventListener("submit",async event=>{
 });
 
 async function loadAppointments(){
-  const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).eq("status","scheduled").gte("appointment_at",new Date().toISOString()).order("appointment_at",{ascending:true});
+  const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).order("appointment_at",{ascending:true});
   if(error){msg("appointment-message",error.message);return;} appointments=data||[];
-  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"ระบุธุระ")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${esc(a.department||"ไม่ระบุสถานที่")} · ${dateTime(a.appointment_at)}${a.details?" · "+esc(a.details):""}</small></div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
-  $("appointment-list").innerHTML=html;$("upcoming-appointments").innerHTML=html;
+  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"ระบุธุระ")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${esc(a.department||"ไม่ระบุสถานที่")} · ${dateTime(a.appointment_at)} · ${a.status==="cancelled"?"ยกเลิกแล้ว":"นัดหมาย"}${a.details?" · "+esc(a.details):""}</small></div><div class="chore-actions">${a.status==="scheduled"?'<button type="button" class="mini-button" data-edit-appointment="'+a.id+'">แก้ไข</button><button type="button" class="mini-button" data-cancel-appointment="'+a.id+'">ยกเลิก</button>':'<span class="muted">เก็บประวัติไว้</span>'}</div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
+  $("appointment-list").innerHTML=html;
+  const todays=appointments.filter(a=>a.status==="scheduled"&&localDate(new Date(a.appointment_at))===selectedTaskDate);
+  $("upcoming-appointments").innerHTML=todays.length?htmlFromAppointments(todays):'<p class="empty">ไม่มีนัดในวันที่เลือก</p>';
 }
+function htmlFromAppointments(rows){return rows.map(a=>'<div class="list-item"><div><strong>'+esc(a.hospital_name||"ระบุธุระ")+'</strong><small>'+esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")+' · '+dateTime(a.appointment_at)+'</small></div><button type="button" class="mini-button" data-open-tab="appointments">ดูนัด</button></div>').join("");}
 $("appointment-form").addEventListener("submit",async(e)=>{
   e.preventDefault();const subject=$("appt-profile").value;if(!subject){msg("appointment-message","เลือกประวัติสมาชิกก่อนนะ");return;}const payload={household_id:householdId,subject_profile_id:subject,hospital_name:$("appt-hospital").value.trim()||null,department:$("appt-department").value.trim()||null,appointment_at:new Date($("appt-date").value).toISOString(),details:$("appt-details").value.trim()||null,created_by:user.id};
   const {error}=await supabase.from("appointments").insert(payload);if(error){msg("appointment-message",error.message);return;}
   e.target.reset();closeCreateForm("appointment-form");msg("appointment-message","บันทึกนัดแล้ว",true);msg("app-notice","บันทึกนัดหมายแล้ว",true);await loadAppointments();renderToday();
+});
+document.addEventListener("click",async event=>{
+ const editAppt=event.target.closest("[data-edit-appointment]");
+ if(editAppt){const a=appointments.find(x=>x.id===editAppt.dataset.editAppointment);if(!a)return;
+  const hospital=prompt("แก้ไขเรื่อง/ธุระ",a.hospital_name||"");if(hospital===null)return;
+  const department=prompt("แก้ไขสถานที่",a.department||"");if(department===null)return;
+  const dateValue=prompt("วันและเวลา (YYYY-MM-DDTHH:mm)",localDateTimeValue(new Date(a.appointment_at)));if(dateValue===null)return;
+  const details=prompt("รายละเอียด",a.details||"");if(details===null)return;
+  const {error}=await supabase.from("appointments").update({hospital_name:hospital.trim()||null,department:department.trim()||null,appointment_at:new Date(dateValue).toISOString(),details:details.trim()||null}).eq("id",a.id).eq("household_id",householdId).eq("status","scheduled");
+  if(error){alert("แก้ไขนัดไม่สำเร็จ: "+error.message);return;}await loadAppointments();renderHome();return;
+ }
+ const cancelAppt=event.target.closest("[data-cancel-appointment]");
+ if(cancelAppt){const a=appointments.find(x=>x.id===cancelAppt.dataset.cancelAppointment);if(!a||!confirm("ยืนยันยกเลิกนัดนี้? ประวัติจะยังคงอยู่"))return;
+  const {error}=await supabase.from("appointments").update({status:"cancelled"}).eq("id",a.id).eq("household_id",householdId);
+  if(error){alert("ยกเลิกนัดไม่สำเร็จ: "+error.message);return;}await loadAppointments();renderHome();
+ }
 });
 function collectMedicationSchedule(){
   const rows=[...$("med-schedule-rows").querySelectorAll(".med-schedule-row")];
@@ -814,14 +906,15 @@ document.addEventListener("submit",async event=>{
 function updateTaskProgress(){
   const total=tasks.length,done=tasks.filter(t=>t.todayLog?.status==="done").length,remaining=Math.max(0,total-done);
   const progress=done+" / "+total;
-  [["task-progress","task-progress-bar","task-progress-note"],["home-task-progress","home-task-progress-bar","home-task-progress-note"]].forEach(([valueId,barId,noteId])=>{
-    $(valueId).textContent=progress;
-    $(barId).style.width=(total?Math.round(done/total*100):0)+"%";
-    $(noteId).textContent="ทำแล้ว "+done+" · เหลือ "+remaining;
+  [["task-progress","task-progress-bar","task-progress-note"]].forEach(([valueId,barId,noteId])=>{
+    const value=$(valueId),bar=$(barId),note=$(noteId);if(!value||!bar||!note)return;
+    value.textContent=progress;
+    bar.style.width=(total?Math.round(done/total*100):0)+"%";
+    note.textContent="ทำแล้ว "+done+" · เหลือ "+remaining;
   });
 }
 function renderToday(){
-  $("today-date").textContent=new Date().toLocaleDateString("th-TH",{dateStyle:"long"});
+  $("today-date").textContent=new Date(selectedTaskDate+"T12:00:00").toLocaleDateString("th-TH",{dateStyle:"long"});
   updateTaskProgress();
   renderHome();
 }
@@ -834,5 +927,5 @@ supabase.auth.getSession().then(({data})=>{
 });
 
 // Refresh date-scoped tasks when the local day changes, including when the app stays open overnight.
-setInterval(()=>{if(user&&householdId&&localDate()!==lastTaskDate){loadTasks().then(renderToday);}},30000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&householdId&&localDate()!==lastTaskDate){loadTasks().then(renderToday);}});
+setInterval(()=>{if(user&&householdId&&localDate()!==lastTaskDate){if(selectedTaskDate===lastTaskDate)selectedTaskDate=localDate();loadTasks(selectedTaskDate).then(renderToday);}},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&householdId&&localDate()!==lastTaskDate){if(selectedTaskDate===lastTaskDate)selectedTaskDate=localDate();loadTasks(selectedTaskDate).then(renderToday);}});

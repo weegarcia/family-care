@@ -2,7 +2,7 @@
 :root{font-family:"IBM Plex Sans Thai",system-ui,sans-serif;color:#302d29;background:#f5f1e9;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}body{margin:0;min-width:320px;background:radial-gradient(circle at 12% 0%,#fffaf0 0,transparent 34rem),#f5f1e9}
 button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{width:min(980px,100% - 32px);margin:0 auto;padding:20px 0 36px;min-height:100vh}
-.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:34px}.brand{display:flex;gap:11px;align-items:center;text-decoration:none;color:#3b3028;font-weight:700;font-size:18px}.brand small{display:block;color:#8b8176;font-size:11px;font-weight:400}.brand-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:15px;background:#e8ded0;color:#765744;font-size:25px}
+.topbar{position:sticky;top:0;z-index:100;display:flex;justify-content:space-between;align-items:center;margin-bottom:34px;padding:10px 0;background:#f5f1e9ed;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #e5ddd2;box-shadow:0 5px 14px #4c39200a}.brand{display:flex;gap:11px;align-items:center;text-decoration:none;color:#3b3028;font-weight:700;font-size:18px}.brand small{display:block;color:#8b8176;font-size:11px;font-weight:400}.brand-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:15px;background:#e8ded0;color:#765744;font-size:25px}
 .intro{padding:24px 0 34px}.eyebrow{letter-spacing:.13em;color:#92775f;font-size:11px;font-weight:700;margin:0 0 8px}.intro h1,.welcome-row h1,.setup-panel h1{font-size:clamp(29px,6vw,43px);line-height:1.35;margin:0 0 12px;color:#392f28}.intro>p:last-child{max-width:460px;color:#746a60;line-height:1.8;margin:0}
 .auth-layout{display:grid;grid-template-columns:1fr minmax(280px,390px);gap:34px;align-items:center;max-width:850px;margin:4vh auto 12vh}.panel{background:#fffdf9;border:1px solid #e8e0d5;border-radius:19px;padding:22px;box-shadow:0 8px 24px #4c39200b;margin-bottom:18px}.auth-panel h2,.panel h3{margin:0 0 17px;font-size:18px}.auth-panel label,.setup-panel label,.form-grid label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:600;color:#5b5046;margin-bottom:14px}
 input,select,textarea{width:100%;border:1px solid #ddd3c7;border-radius:11px;background:#fff;color:#302d29;padding:11px 12px;outline:none;min-height:44px}textarea{resize:vertical}input:focus,select:focus,textarea:focus{border-color:#9b8066;box-shadow:0 0 0 3px #9b806622}
@@ -175,3 +175,47 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .task-progress-card small{display:block;margin-top:6px;color:#6f6256;font-size:11px}
 @media(min-width:681px){#tab-today .task-progress-card{max-width:360px}}
 @media(max-width:480px){.med-schedule-row{grid-template-columns:1fr}.med-custom-days{grid-column:1}.med-schedule-row .med-remove-row{width:100%}}
+
+
+/* Date-scoped family home controls */
+#tab-home .summary-grid{grid-template-columns:1fr}
+.home-date-picker{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#67594d;font-size:12px;font-weight:600}
+.home-date-picker input{width:auto;min-width:145px;min-height:38px;padding:7px 9px;border:1px solid #cfc2b3;border-radius:10px;background:#fffdf9;color:#3e352d}
+.home-date-picker .muted{font-weight:400}
+@media(max-width:620px){.section-heading .heading-actions{width:100%;justify-content:space-between}.home-date-picker{max-width:100%}.home-date-picker input{min-width:132px;max-width:150px}}
+
+
+/* Family Care: readable information bubbles and profile identity themes */
+.list-item,.task-list-item,.chore-item,.profile-card,.medicine-card,.home-highlight-group,.postit-card,.appointment-card{
+  border:1px solid #e7ded3;
+  border-radius:16px;
+  background:#fffdf9;
+  box-shadow:0 2px 8px rgba(77,57,39,.045);
+}
+.list-item{padding:12px 14px;margin:8px 0;gap:10px;min-width:0}
+.task-list-item,.chore-item{padding:13px;margin:9px 0}
+.home-highlight-group{padding:13px;margin:10px 0}
+.home-highlight-group h4{margin:0 0 9px}
+.profile-card{padding:14px;margin:10px 0;background:linear-gradient(135deg,var(--profile-theme,#F6DCE5) 0%,#fffdf9 78%)}
+.profile-card .member-avatar{display:grid;place-items:center;width:46px;height:46px;flex:0 0 46px;border-radius:16px;background:var(--profile-theme,#F6DCE5);font-size:25px}
+.profile-style-form{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0;padding:12px;border-radius:13px;background:rgba(255,255,255,.78)}
+.profile-style-form label{display:grid;gap:5px;font-size:12px;font-weight:650}
+.profile-style-form select{width:100%;min-width:0;min-height:40px;padding:8px;border:1px solid #d8cfc4;border-radius:10px;background:#fff;color:#40372f}
+.profile-style-form button{grid-column:1/-1;justify-self:start}
+.chore-status{display:inline-flex;align-items:center;justify-content:center;min-height:25px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:750;white-space:nowrap;border:1px solid transparent}
+.chore-status.pending{background:#fff0c7;color:#79500a;border-color:#efd48a}
+.chore-status.in_progress{background:#dceeff;color:#174f80;border-color:#b7d8f5}
+.chore-status.done{background:#dff2e3;color:#205d36;border-color:#b8dfc2}
+.chore-status.not_done{background:#f9dfe0;color:#8b3038;border-color:#edbec1}
+.chore-actions button[data-next-status="pending"]{background:#f4eee6;color:#5e4a38;border-color:#d9cbbb}
+.chore-actions button[data-next-status="in_progress"]{background:#dceeff;color:#174f80;border-color:#b7d8f5}
+.chore-actions button[data-next-status="done"]{background:#dff2e3;color:#205d36;border-color:#b8dfc2}
+.chore-actions button[data-next-status="not_done"]{background:#f9dfe0;color:#8b3038;border-color:#edbec1}
+.chore-actions button[data-next-status]{border:1px solid;font-weight:700}
+@media(max-width:560px){
+  .list-item,.task-list-item,.chore-item{align-items:flex-start;flex-direction:column}
+  .chore-actions{width:100%;display:flex;flex-wrap:wrap;gap:7px}
+  .chore-actions .mini-button{min-height:38px}
+  .profile-style-form{grid-template-columns:1fr}
+  .profile-style-form button{grid-column:1}
+}
