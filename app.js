@@ -412,7 +412,7 @@ function refreshTaskMedicationSelect(){
 }
 $("task-category").addEventListener("change",refreshTaskMedicationSelect);
 $("task-profile").addEventListener("change",refreshTaskMedicationSelect);
-$("task-new-med-thai").addEventListener("input",()=>{if($("task-medication-select").value==="__new__")$("task-title").value=$("task-new-med-thai").value.trim();});
+["task-new-med-thai","task-new-med-english","task-new-med-generic"].forEach(id=>$(id).addEventListener("input",()=>{if($("task-medication-select").value==="__new__")$("task-title").value=$("task-new-med-thai").value.trim()||$("task-new-med-english").value.trim()||$("task-new-med-generic").value.trim();}));
 $("task-medication-select").addEventListener("change",()=>{
   const select=$("task-medication-select"),isNew=select.value==="__new__";
   $("task-new-medication-fields").classList.toggle("hidden",!isNew);
@@ -453,7 +453,7 @@ $("task-form").addEventListener("submit",async(e)=>{
   if(!taskTitle){msg("task-message","กรุณาระบุชื่องาน");return;}
   const payload={household_id:householdId,subject_profile_id:subject,title:taskTitle,category:$("task-category").value,medication_id:medicationId,scheduled_time:$("task-time").value||null,details:$("task-details").value.trim()||null,recurrence_rule:repeat==="none"?null:{frequency:repeat,weekdays},recurrence_until:$("task-repeat-until").value||null,created_by:user.id};
   const {error}=await supabase.from("care_tasks").insert(payload); if(error){if(createdMedication)await supabase.from("medications").delete().eq("id",medicationId).eq("household_id",householdId);msg("task-message",error.message);return;}
-  e.target.reset();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks();renderToday();
+  e.target.reset();refreshTaskMedicationSelect();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks();renderToday();
 });
 
 
