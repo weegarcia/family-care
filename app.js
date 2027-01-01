@@ -463,16 +463,6 @@ document.addEventListener("click",async event=>{
   if(btn.closest(".quick-create"))btn.closest(".quick-create").open=false;
 });
 
-  const btn=event.target.closest("[data-open-tab]");if(!btn)return;
-  const target=btn.dataset.openTab;
-  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===target));
-  document.querySelectorAll(".tab-panel").forEach(x=>x.classList.add("hidden"));
-  show("tab-"+target);
-  if(target==="family-messages")await markFamilyMessagesRead();
-  const formId=btn.dataset.showForm;
-  if(formId){show(formId);if(formId==="task-form")$("task-date").value=selectedTaskDate;document.querySelectorAll("[data-toggle-form]").forEach(b=>{if(b.dataset.toggleForm===formId)b.setAttribute("aria-expanded","true");});$(formId).scrollIntoView({behavior:"smooth",block:"start"});}
-  if(btn.closest(".quick-create"))btn.closest(".quick-create").open=false;
-});
 document.addEventListener("click",event=>{
   const btn=event.target.closest("[data-toggle-form]");if(!btn)return;
   const form=$(btn.dataset.toggleForm);if(!form)return;
