@@ -10,6 +10,7 @@ let householdId = null;
 let householdName = "";
 let isSignup = false;
 let tasks = [];
+let lastTaskDate = localDate();
 let appointments = [];
 let medications = [];
 let medicationLogs = [];
@@ -320,7 +321,7 @@ function renderHome(){
   const today=new Date();
   $("home-date").textContent=today.toLocaleDateString("th-TH",{dateStyle:"long"});
   const doneCount=tasks.filter(t=>t.todayLog?.status==="done").length;
-  $("home-task-progress").textContent=doneCount+" / "+tasks.length;
+  updateTaskProgress();
   $("home-appointment-total").textContent=appointments.length;
   $("home-chores-total").textContent=householdChores.filter(c=>c.status!=="done").length;
   const upcomingTasks=tasks.filter(t=>t.todayLog?.status!=="done").slice(0,4);
@@ -383,7 +384,8 @@ function renderTaskLists(){
 async function loadTasks(){
   const {data,error}=await supabase.from("care_tasks").select("*").eq("household_id",householdId).eq("is_active",true).order("scheduled_time",{ascending:true,nullsFirst:false});
   if(error){msg("task-message",error.message);return;}
-  tasks=(data||[]).filter(t=>taskOccursOn(t,localDate()));
+  lastTaskDate=localDate();
+  tasks=(data||[]).filter(t=>taskOccursOn(t,lastTaskDate));
   const {data:logs}=await supabase.from("care_task_logs").select("*").eq("household_id",householdId).eq("task_date",localDate()).order("recorded_at",{ascending:false});
   const latest={}; for(const l of (logs||[])) if(!latest[l.task_id]) latest[l.task_id]=l;
   tasks=tasks.map(t=>({...t,todayLog:latest[t.id]}));
@@ -669,28 +671,39 @@ $("appointment-form").addEventListener("submit",async(e)=>{
   const {error}=await supabase.from("appointments").insert(payload);if(error){msg("appointment-message",error.message);return;}
   e.target.reset();closeCreateForm("appointment-form");msg("appointment-message","บันทึกนัดแล้ว",true);msg("app-notice","บันทึกนัดหมายแล้ว",true);await loadAppointments();renderToday();
 });
-function parseMedicationSchedule(raw){
-  const rows=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  const dayMap={"จ.":0,"อ.":1,"พ.":2,"พฤ.":3,"ศ.":4,"ส.":5,"อา.":6};
+function collectMedicationSchedule(){
+  const rows=[...$("med-schedule-rows").querySelectorAll(".med-schedule-row")];
   const schedule=[];
   for(const row of rows){
-    const parts=row.split("|").map(x=>x.trim());
-    if(parts.length!==4||!/^([01]\d|2[0-3]):[0-5]\d$/.test(parts[1]))return {error:"รูปแบบตารางยาไม่ถูกต้อง ใช้ วัน | เวลา | จำนวน | หน่วย เช่น ทุกวัน | 08:00 | 1 | เม็ด"};
-    let days;
-    if(parts[0]==="ทุกวัน")days=[0,1,2,3,4,5,6];
-    else if(parts[0]==="จ.-ศ.")days=[0,1,2,3,4];
-    else if(parts[0]==="ส.-อา.")days=[5,6];
-    else{
-      const labels=parts[0].split(",").map(x=>x.trim());
-      if(!labels.length||labels.some(x=>!(x in dayMap)))return {error:"วันในตารางยาไม่ถูกต้อง ใช้ จ. อ. พ. พฤ. ศ. ส. อา."};
-      days=[...new Set(labels.map(x=>dayMap[x]))];
-    }
-    const amount=Number(parts[2]),unit=parts[3];
-    if(!Number.isFinite(amount)||amount<=0||!unit)return {error:"จำนวนและหน่วยในตารางยาต้องระบุให้ถูกต้อง"};
-    schedule.push({days,time:parts[1],amount,unit});
+    const mode=row.querySelector(".med-days").value;
+    const days=mode==="daily"?[0,1,2,3,4,5,6]:mode==="weekdays"?[0,1,2,3,4]:mode==="weekends"?[5,6]:[...row.querySelectorAll(".med-custom-days input:checked")].map(x=>Number(x.value));
+    const time=row.querySelector(".med-time").value;
+    const amount=Number(row.querySelector(".med-amount").value);
+    const unit=row.querySelector(".med-unit").value.trim();
+    if(!time||!Number.isFinite(amount)||amount<=0||!unit)return {error:"กรุณาระบุเวลา จำนวน และหน่วยให้ครบทุกช่วง"};
+    if(!days.length)return {error:"กรุณาเลือกวันที่กินยาในแต่ละช่วงเวลา"};
+    schedule.push({days,time,amount,unit});
   }
   return {schedule};
 }
+function addMedicationScheduleRow(){
+  const row=document.createElement("div");
+  row.className="med-schedule-row";
+  row.innerHTML='<label>วันที่<select class="med-days"><option value="daily">ทุกวัน</option><option value="weekdays">จันทร์–ศุกร์</option><option value="weekends">เสาร์–อาทิตย์</option><option value="custom">เลือกวันเอง</option></select></label><div class="med-custom-days hidden"><label><input type="checkbox" value="0"> จ.</label><label><input type="checkbox" value="1"> อ.</label><label><input type="checkbox" value="2"> พ.</label><label><input type="checkbox" value="3"> พฤ.</label><label><input type="checkbox" value="4"> ศ.</label><label><input type="checkbox" value="5"> ส.</label><label><input type="checkbox" value="6"> อา.</label></div><label>เวลา<input class="med-time" type="time" value="20:00"></label><div class="med-dose-fields"><label>จำนวน<input class="med-amount" type="number" min="0.001" step="0.001" value="1"></label><label>หน่วย<input class="med-unit" maxlength="30" placeholder="เช่น เม็ด" value="เม็ด"></label></div><button type="button" class="mini-button med-remove-row">ลบช่วงเวลานี้</button>';
+  $("med-schedule-rows").append(row);syncMedicationScheduleRows();
+}
+function syncMedicationScheduleRows(){
+  const rows=[...$("med-schedule-rows").querySelectorAll(".med-schedule-row")];
+  rows.forEach(row=>{row.querySelector(".med-remove-row").disabled=rows.length===1;});
+}
+$("med-add-schedule-row").addEventListener("click",addMedicationScheduleRow);
+$("med-schedule-rows").addEventListener("change",event=>{
+  if(event.target.matches(".med-days"))event.target.closest(".med-schedule-row").querySelector(".med-custom-days").classList.toggle("hidden",event.target.value!=="custom");
+});
+$("med-schedule-rows").addEventListener("click",event=>{
+  const button=event.target.closest(".med-remove-row");if(!button)return;
+  button.closest(".med-schedule-row").remove();syncMedicationScheduleRows();
+});
 function localDateTimeValue(date=new Date()){
   return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
@@ -733,7 +746,7 @@ async function loadMedicines(){
 $("medicine-form").addEventListener("submit",async(e)=>{
   e.preventDefault();
   const subject=$("med-profile").value;if(!subject){msg("medicine-message","เลือกประวัติสมาชิกก่อนนะ");return;}
-  const parsed=parseMedicationSchedule($("med-schedule").value);if(parsed.error){msg("medicine-message",parsed.error);return;}
+  const parsed=collectMedicationSchedule();if(parsed.error){msg("medicine-message",parsed.error);return;}
   const stockRaw=$("med-stock").value,stockUnit=$("med-stock-unit").value.trim();
   if(stockRaw!==""&&!stockUnit){msg("medicine-message","ระบุหน่วยนับของสต็อกด้วยนะ เช่น เม็ด หรือ ml");return;}
   if(stockRaw!==""&&parsed.schedule.some(s=>s.unit!==stockUnit)){msg("medicine-message","หน่วยในตารางกินยาต้องตรงกับหน่วยสต็อก เพื่อคำนวณจำนวนคงเหลือได้ถูกต้อง");return;}
@@ -797,12 +810,18 @@ document.addEventListener("submit",async event=>{
     msg("app-notice","ปรับจำนวนยาคงเหลือแล้ว",true);await loadMedicines();
   }
 });
+function updateTaskProgress(){
+  const total=tasks.length,done=tasks.filter(t=>t.todayLog?.status==="done").length,remaining=Math.max(0,total-done);
+  const progress=done+" / "+total;
+  [["task-progress","task-progress-bar","task-progress-note"],["home-task-progress","home-task-progress-bar","home-task-progress-note"]].forEach(([valueId,barId,noteId])=>{
+    $(valueId).textContent=progress;
+    $(barId).style.width=(total?Math.round(done/total*100):0)+"%";
+    $(noteId).textContent="ทำแล้ว "+done+" · เหลือ "+remaining;
+  });
+}
 function renderToday(){
   $("today-date").textContent=new Date().toLocaleDateString("th-TH",{dateStyle:"long"});
-  const done=tasks.filter(t=>t.todayLog?.status==="done").length;
-  const progress=done+" / "+tasks.length;
-  $("task-progress").textContent=progress;
-  $("home-task-progress").textContent=progress;
+  updateTaskProgress();
   renderHome();
 }
 supabase.auth.getSession().then(({data})=>{
@@ -812,3 +831,7 @@ supabase.auth.getSession().then(({data})=>{
   else if(user)boot();
   else renderSignedOut();
 });
+
+// Refresh date-scoped tasks when the local day changes, including when the app stays open overnight.
+setInterval(()=>{if(user&&householdId&&localDate()!==lastTaskDate){loadTasks().then(renderToday);}},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&householdId&&localDate()!==lastTaskDate){loadTasks().then(renderToday);}});
