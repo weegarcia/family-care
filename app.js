@@ -759,14 +759,14 @@ document.addEventListener("click",async event=>{
     const reason=prompt("ยืนยันหยุดติดตามทะเบียนยานี้แล้วหรือไม่? ระบุเหตุผล เช่น เปลี่ยนยา/เปลี่ยนยี่ห้อ/แพทย์สั่งหยุด (การบันทึกนี้ไม่ใช่คำแนะนำให้หยุดยา)");
     if(reason===null)return;if(!reason.trim()){alert("กรุณาระบุเหตุผลก่อนหยุดติดตาม");return;}
     const {error}=await supabase.from("medications").update({status:"stopped",stopped_at:new Date().toISOString(),stop_reason:reason.trim()}).eq("id",med.id).eq("household_id",householdId);
-    if(error){alert("หยุดติดตามไม่สำเร็จ: "+error.message);return;}await loadMedicines();return;
+    if(error){alert("หยุดติดตามไม่สำเร็จ: "+error.message);return;}const taskResult=await supabase.from("care_tasks").update({is_active:false,updated_by:user.id}).eq("household_id",householdId).eq("medication_id",med.id).eq("is_active",true);if(taskResult.error){alert("หยุดติดตามยาแล้ว แต่ปิดรายการที่ต้องทำที่เชื่อมกันไม่สำเร็จ กรุณาตรวจรายการที่ต้องทำอีกครั้ง: "+taskResult.error.message);}await loadMedicines();await loadTasks();renderToday();return;
   }
   const deleteButton=event.target.closest("[data-delete-medication]");
   if(deleteButton){
     const med=medications.find(m=>m.id===deleteButton.dataset.deleteMedication);if(!med)return;
-    const {count,error:countError}=await supabase.from("medication_logs").select("id",{count:"exact",head:true}).eq("medication_id",med.id).eq("household_id",householdId);
-    if(countError){alert("ตรวจสอบประวัติยาไม่สำเร็จ: "+countError.message);return;}
-    if(count>0){alert("ยานี้มีประวัติการกินยาแล้ว จึงลบไม่ได้เพื่อรักษาประวัติไว้ กรุณาใช้ปุ่มหยุดติดตามแทน");return;}
+    const [logsResult,tasksResult]=await Promise.all([supabase.from("medication_logs").select("id",{count:"exact",head:true}).eq("medication_id",med.id).eq("household_id",householdId),supabase.from("care_tasks").select("id",{count:"exact",head:true}).eq("medication_id",med.id).eq("household_id",householdId)]);
+    if(logsResult.error||tasksResult.error){alert("ตรวจสอบประวัติยาไม่สำเร็จ: "+(logsResult.error||tasksResult.error).message);return;}
+    if((logsResult.count||0)>0||(tasksResult.count||0)>0){alert("ยานี้มีประวัติการกินยาหรือรายการที่ต้องทำเชื่อมอยู่ จึงลบไม่ได้เพื่อรักษาประวัติไว้ กรุณาใช้ปุ่มหยุดติดตามแทน");return;}
     if(!confirm("ยืนยันลบทะเบียนยานี้หรือไม่? ข้อมูลยาจะถูกลบถาวร และไม่สามารถกู้คืนได้"))return;
     const {error}=await supabase.from("medications").delete().eq("id",med.id).eq("household_id",householdId);
     if(error){alert("ลบทะเบียนยาไม่สำเร็จ: "+error.message);return;}
