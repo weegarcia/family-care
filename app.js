@@ -18,6 +18,8 @@ let medications = [];
 let medicationLogs = [];
 let householdChores = [];
 let familyMessages = [];
+let selectedPostDate = localDate();
+let activeFamilyMessage = null;
 let members = [];
 let householdUsers = [];
 let profilePermissions = [];
@@ -41,7 +43,7 @@ const categoryNames = {meal:"อาหาร",medication:"ยา",hygiene:"เ�
 
 $("profile-open").addEventListener("click",()=>{$("profile-dialog").showModal();});
 $("profile-close").addEventListener("click",()=>$("profile-dialog").close());
- document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",async()=>{if(btn.dataset.tab==="family-messages")await markFamilyMessagesRead();}));
+
 $("profile-dialog").addEventListener("click",event=>{if(event.target===$("profile-dialog"))$("profile-dialog").close();});
 function setAuthMode() {
   $("auth-heading").textContent = isSignup ? "สร้างบัญชีครอบครัว" : "เข้าสู่ระบบ";
@@ -606,133 +608,61 @@ document.addEventListener("click",async(event)=>{
 });
 
 
-async function markFamilyMessagesRead(){
-  if(!user||!householdId)return;
-  const {error}=await supabase.from("family_message_recipients").update({read_at:new Date().toISOString()}).eq("household_id",householdId).eq("recipient_user_id",user.id).is("read_at",null);
-  if(!error)await loadFamilyMessages();
-}
-function registerFamilyServiceWorker(){
-  if("serviceWorker" in navigator) navigator.serviceWorker.register("./service-worker.js").catch(err=>console.warn("Service worker unavailable",err));
-}
-function base64UrlToBytes(value){
-  const padding="=".repeat((4-value.length%4)%4);
-  const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
-  const raw=atob(base64);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
-}
-$("enable-push").addEventListener("click",async()=>{
-  const status=$("push-status"),button=$("enable-push");
-  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
-    status.textContent="อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับการแจ้งเตือนเว็บ";return;
-  }
-  if(!PUSH_VAPID_PUBLIC_KEY){
-    status.textContent="กำลังเตรียมกุญแจแจ้งเตือนอย่างปลอดภัย ยังเปิดใช้จริงไม่ได้ในตอนนี้";return;
-  }
-  button.disabled=true;
-  try{
-    const permission=await Notification.requestPermission();
-    if(permission!=="granted"){status.textContent="ยังไม่ได้อนุญาตการแจ้งเตือน เปิดได้จากการตั้งค่าเบราว์เซอร์";return;}
-    const registration=await navigator.serviceWorker.register("./service-worker.js");
-    const subscription=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(PUSH_VAPID_PUBLIC_KEY)});
-    const payload=subscription.toJSON();
-    const {error}=await supabase.from("family_push_subscriptions").upsert({
-      user_id:user.id,household_id:householdId,endpoint:payload.endpoint,
-      p256dh:payload.keys.p256dh,auth:payload.keys.auth,user_agent:navigator.userAgent
-    },{onConflict:"endpoint"});
-    if(error)throw error;
-    status.textContent="เปิดแจ้งเตือนบนอุปกรณ์นี้แล้ว 💛";
-  }catch(err){status.textContent=err.message||"เปิดแจ้งเตือนไม่สำเร็จ";}
-  finally{button.disabled=false;}
-});
-
-function renderMessageRecipientChoices(){
-  const target=$("family-message-recipients");if(!target)return;
-  target.innerHTML=householdUsers.map(m=>'<label class="message-recipient"><input type="checkbox" value="'+m.user_id+'"><span>'+esc(m.display_name)+'</span></label>').join("")||'<p class="empty">ยังไม่มีคนอื่นในบ้านที่ใช้แอป</p>';
-}
-function familyMessagePostitHtml(message,recipients,replies){
-  const sender=householdUsers.find(m=>m.user_id===message.sender_user_id)?.display_name||"คนในบ้าน";
-  const colors=["postit-yellow","postit-pink","postit-green","postit-blue","postit-lilac"];
-  const color=colors[Math.abs([...message.id].reduce((n,c)=>n+c.charCodeAt(0),0))%colors.length];
-  const myRecipient=recipients.find(r=>r.recipient_user_id===user.id);
-  const canReply=!!myRecipient;
-  const options=Array.isArray(message.reply_options)?message.reply_options:[];
-  const replyRows=replies.map(r=>{
-    const name=householdUsers.find(m=>m.user_id===r.author_user_id)?.display_name||"คนในบ้าน";
-    return '<div class="postit-reply"><strong>'+esc(name)+'</strong><p>'+esc(r.body)+'</p><small>'+dateTime(r.created_at)+'</small></div>';
-  }).join("");
-  return '<article id="postit-'+message.id+'" class="postit '+color+'"><div class="postit-top"><span>'+(message.kind==="question"?"❓ ฝากถาม":message.kind==="note"?"📝 โน้ต":"💌 ฝากข้อความ")+'</span><small>'+dateTime(message.created_at)+'</small></div><h3>'+esc(message.title)+'</h3><p class="postit-body">'+esc(message.body)+'</p><div class="postit-byline">จาก '+esc(sender)+' · '+(recipients.length?"ถึง "+esc(recipients.map(r=>householdUsers.find(m=>m.user_id===r.recipient_user_id)?.display_name||"คนในบ้าน").join(", ")):"อ่านได้ทุกคน")+'</div>'+
-    (replyRows?'<div class="postit-replies">'+replyRows+'</div>':'')+
-    (canReply?'<form class="postit-reply-form" data-reply-message="'+message.id+'">'+(options.length?'<label>เลือกคำตอบ<select data-reply-option><option value="">เลือกคำตอบ (หรือเขียนเอง)</option>'+options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join("")+'</select></label>':'')+'<textarea rows="2" maxlength="2000" placeholder="หรือพิมพ์คำตอบเพิ่มเติม..."></textarea><button class="mini-button" type="submit">ส่งคำตอบ</button></form>':(myRecipient?"":'<small class="postit-readonly">อ่านได้ทุกคนในบ้าน ♡</small>'))+
-    (myRecipient?(myRecipient.replied_at?'<small class="postit-readonly">✓ ตอบกลับแล้ว</small>':myRecipient.read_at?'<small class="postit-readonly">อ่านแล้ว · ยังรอคำตอบ</small>':'<small class="postit-readonly">📌 ข้อความใหม่ส่งถึงเรา</small>'):'')+'</article>';
+async function markFamilyMessagesRead(){ return; }
+function registerFamilyServiceWorker(){if("serviceWorker" in navigator)navigator.serviceWorker.register("./service-worker.js").catch(err=>console.warn("Service worker unavailable",err));}
+function renderMessageRecipientChoices(){const target=$("family-message-recipients");if(!target)return;target.innerHTML=householdUsers.filter(m=>m.user_id!==user.id).map(m=>'<label class="message-recipient"><input type="checkbox" value="'+m.user_id+'"><span>'+esc(m.display_name)+'</span></label>').join("")||'<p class="empty">ยังไม่มีคนอื่นในบ้านที่ใช้แอป</p>';}
+function messageSenderName(id){return householdUsers.find(m=>m.user_id===id)?.display_name||"คนในบ้าน";}
+function familyMessagePostitHtml(message,recipients,replies,readRow){
+ const colors=["postit-yellow","postit-pink","postit-green","postit-blue","postit-lilac"],color=colors[Math.abs([...message.id].reduce((n,c)=>n+c.charCodeAt(0),0))%colors.length],names=recipients.map(r=>messageSenderName(r.recipient_user_id)).join(", "),lastRead=readRow?.last_read_at||null;
+ const unread=replies.filter(r=>r.author_user_id!==user.id&&(!lastRead||new Date(r.created_at)>new Date(lastRead))).length,preview=replies.length?replies[replies.length-1].body:message.body;
+ return '<article id="postit-'+message.id+'" class="postit '+color+'"><button type="button" class="postit-open" data-open-post="'+message.id+'"><span class="postit-top"><span>'+(message.kind==="question"?"❓ ฝากถาม":message.kind==="note"?"📝 โน้ต":"💌 ฝากข้อความ")+'</span><small>'+new Date(message.created_at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})+'</small></span><h3>'+esc(message.title)+'</h3><p class="postit-body">'+esc(preview)+'</p><span class="postit-byline">จาก '+esc(messageSenderName(message.sender_user_id))+' · '+(names?"ถึง "+esc(names):"ทุกคนในบ้าน")+'</span><span class="postit-card-foot">💬 '+replies.length+' ข้อความ'+(unread?'<b class="postit-unread">คำตอบใหม่ '+unread+'</b>':"")+'</span></button></article>';
 }
 async function loadFamilyMessages(){
-  const target=$("family-message-board");if(!target||!householdId)return;
-  const {data:messages,error}=await supabase.from("family_messages").select("*").eq("household_id",householdId).order("created_at",{ascending:false}).limit(60);
-  if(error){target.innerHTML='<p class="empty">โหลดโพสต์อิทไม่สำเร็จ: '+esc(error.message)+'</p>';return;}
-  familyMessages=messages||[];
-  if(!familyMessages.length){target.innerHTML='<p class="empty">ยังไม่มีโพสต์อิท แปะใบแรกให้คนในบ้านได้นะ 🌷</p>';return;}
-  const ids=familyMessages.map(m=>m.id);
-  const [recipientsResult,repliesResult]=await Promise.all([
-    supabase.from("family_message_recipients").select("*").in("message_id",ids),
-    supabase.from("family_message_replies").select("*").in("message_id",ids).order("created_at",{ascending:true})
-  ]);
-  if(recipientsResult.error||repliesResult.error){target.innerHTML='<p class="empty">โหลดรายละเอียดโพสต์อิทไม่สำเร็จ</p>';return;}
-  const recipients=recipientsResult.data||[],replies=repliesResult.data||[];
-  const unread=recipients.filter(r=>r.recipient_user_id===user.id&&!r.read_at);
-  const badge=$("postit-unread-badge");
-  if(badge){badge.textContent=String(unread.length);badge.classList.toggle("hidden",unread.length===0);}
-  const groups={fresh:[],waiting:[],done:[]};
-  for(const message of familyMessages){
-    const rows=recipients.filter(r=>r.message_id===message.id);
-    const mine=rows.find(r=>r.recipient_user_id===user.id);
-    if(mine){
-      if(mine.replied_at)groups.done.push(message);
-      else if(mine.read_at)groups.waiting.push(message);
-      else groups.fresh.push(message);
-    }else if(message.sender_user_id===user.id){
-      if(rows.length&&rows.every(r=>r.replied_at))groups.done.push(message);
-      else groups.waiting.push(message);
-    }else groups.waiting.push(message);
-  }
-  const draw=(items,empty)=>items.length?items.map(m=>familyMessagePostitHtml(m,recipients.filter(r=>r.message_id===m.id),replies.filter(r=>r.message_id===m.id))).join(""):'<p class="empty">'+empty+'</p>';
-  target.innerHTML='<section class="postit-group"><h3>ข้อความใหม่ · '+groups.fresh.length+'</h3><div class="postit-group-grid">'+draw(groups.fresh,"ไม่มีข้อความใหม่ ♡")+'</div></section>'+
-    '<section class="postit-group"><h3>อ่านแล้ว / รอคำตอบ · '+groups.waiting.length+'</h3><div class="postit-group-grid">'+draw(groups.waiting,"ไม่มีเรื่องที่รอคำตอบ")+'</div></section>'+
-    '<details class="postit-group postit-archive"><summary class="fold-summary">ตอบแล้ว / จบแล้ว · '+groups.done.length+'</summary><div class="postit-group-grid">'+draw(groups.done,"ยังไม่มีรายการที่จบแล้ว")+'</div></details>';
+ const target=$("family-message-board");if(!target||!householdId)return;
+ const {data:messages,error}=await supabase.from("family_messages").select("*").eq("household_id",householdId).order("created_at",{ascending:false}).limit(500);
+ if(error){target.innerHTML='<p class="empty">โหลดโพสต์อิทไม่สำเร็จ: '+esc(error.message)+'</p>';return;}
+ familyMessages=(messages||[]).filter(m=>localDate(new Date(m.created_at))===selectedPostDate);$("family-message-date").value=selectedPostDate;
+ if(!familyMessages.length){target.innerHTML='<div class="postit-board-empty">🌷<strong>วันนี้ยังไม่มีกระดาษโน้ต</strong><span>แปะข้อความแรกไว้ให้คนในบ้านได้เลย</span></div>';return;}
+ const ids=familyMessages.map(m=>m.id);
+ const [rr,pr,readr]=await Promise.all([supabase.from("family_message_recipients").select("*").in("message_id",ids),supabase.from("family_message_replies").select("*").in("message_id",ids).order("created_at",{ascending:true}),supabase.from("family_message_reads").select("message_id,last_read_at").eq("household_id",householdId).eq("user_id",user.id).in("message_id",ids)]);
+ if(rr.error||pr.error||readr.error){target.innerHTML='<p class="empty">โหลดรายละเอียดโพสต์อิทไม่สำเร็จ</p>';return;}
+ const recipients=rr.data||[],replies=pr.data||[],reads=readr.data||[];
+ const unread=familyMessages.reduce((n,m)=>{const read=reads.find(x=>x.message_id===m.id)?.last_read_at;return n+replies.filter(r=>r.message_id===m.id&&r.author_user_id!==user.id&&(!read||new Date(r.created_at)>new Date(read))).length;},0);
+ const badge=$("postit-unread-badge");if(badge){badge.textContent=String(unread);badge.classList.toggle("hidden",unread===0);}
+ target.innerHTML='<div class="postit-board-wall">'+familyMessages.map(m=>familyMessagePostitHtml(m,recipients.filter(r=>r.message_id===m.id),replies.filter(r=>r.message_id===m.id),reads.find(x=>x.message_id===m.id))).join("")+'</div>';
 }
+async function openFamilyMessage(messageId){
+ const message=familyMessages.find(m=>m.id===messageId);if(!message)return;activeFamilyMessage=message;
+ const [rr,pr]=await Promise.all([supabase.from("family_message_recipients").select("*").eq("message_id",messageId),supabase.from("family_message_replies").select("*").eq("message_id",messageId).order("created_at",{ascending:true})]);
+ if(rr.error||pr.error){alert("เปิดบทสนทนาไม่สำเร็จ");return;}
+ const recipients=rr.data||[],replies=pr.data||[],mine=recipients.find(r=>r.recipient_user_id===user.id),now=new Date().toISOString();
+ const {error:readError}=await supabase.from("family_message_reads").upsert({message_id:messageId,household_id:householdId,user_id:user.id,last_read_at:now},{onConflict:"message_id,user_id"});
+ if(readError){alert("บันทึกสถานะอ่านไม่สำเร็จ: "+readError.message);return;}
+ if(mine){const {error}=await supabase.from("family_message_recipients").update({read_at:now}).eq("message_id",messageId).eq("recipient_user_id",user.id);if(error){alert("บันทึกสถานะอ่านไม่สำเร็จ");return;}}
+ $("family-chat-messages").innerHTML='<div class="chat-day-divider"><span>'+new Date(message.created_at).toLocaleDateString("th-TH",{dateStyle:"long"})+'</span></div><div class="chat-message-row '+(message.sender_user_id===user.id?"mine":"")+'"><div class="chat-message"><small>'+esc(messageSenderName(message.sender_user_id))+' · โพสต์อิท</small><p>'+esc(message.body)+'</p><time>'+dateTime(message.created_at)+'</time></div></div>'+replies.map(r=>'<div class="chat-message-row '+(r.author_user_id===user.id?"mine":"")+'"><div class="chat-message"><small>'+esc(messageSenderName(r.author_user_id))+'</small><p>'+esc(r.body)+'</p><time>'+dateTime(r.created_at)+'</time></div></div>').join("");
+ $("family-chat-title").textContent=message.title;$("family-chat-subtitle").textContent="เริ่มโดย "+messageSenderName(message.sender_user_id);
+ $("family-chat-reply-form").classList.toggle("hidden",!mine);$("family-chat-readonly").classList.toggle("hidden",!!mine);$("family-chat-input").value="";$("family-chat-dialog").showModal();$("family-chat-messages").scrollTop=$("family-chat-messages").scrollHeight;await loadFamilyMessages();
+}
+document.addEventListener("click",event=>{const b=event.target.closest("[data-open-post]");if(b)openFamilyMessage(b.dataset.openPost);});
+$("family-chat-close").addEventListener("click",()=>$("family-chat-dialog").close());
+$("family-chat-dialog").addEventListener("click",event=>{if(event.target===$("family-chat-dialog"))$("family-chat-dialog").close();});
+$("family-message-date").addEventListener("change",async()=>{selectedPostDate=$("family-message-date").value||localDate();await loadFamilyMessages();});
+$("family-message-today").addEventListener("click",async()=>{selectedPostDate=localDate();$("family-message-date").value=selectedPostDate;await loadFamilyMessages();});
+$("family-chat-reply-form").addEventListener("submit",async e=>{
+ e.preventDefault();if(!activeFamilyMessage)return;const input=$("family-chat-input"),body=input.value.trim();if(!body)return;const button=e.submitter||e.target.querySelector("button");button.disabled=true;
+ try{const {error}=await supabase.from("family_message_replies").insert({message_id:activeFamilyMessage.id,household_id:householdId,author_user_id:user.id,body});if(error)throw error;input.value="";await openFamilyMessage(activeFamilyMessage.id);}
+ catch(err){msg("family-chat-status",err.message||"ส่งข้อความไม่สำเร็จ");}finally{button.disabled=false;}
+});
 $("family-message-form").addEventListener("submit",async e=>{
-  e.preventDefault();
-  const title=$("family-message-title").value.trim(),body=$("family-message-body").value.trim();
-  const selected=[...$("family-message-recipients").querySelectorAll("input:checked")].map(x=>x.value);
-  if(!title||!body){msg("family-message-status","ใส่หัวข้อและข้อความก่อนนะ");return;}
-  if(!selected.length){msg("family-message-status","เลือกคนที่ตอบกลับได้อย่างน้อย 1 คนก่อนนะ");return;}
-  const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
-  try{
-    const options=$("family-message-options").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,8);
-    const {data:message,error}=await supabase.from("family_messages").insert({household_id:householdId,kind:$("family-message-kind").value,title,body,reply_options:options,sender_user_id:user.id}).select("*").single();
-    if(error)throw error;
-    const {error:recipientError}=await supabase.from("family_message_recipients").insert(selected.map(recipient_user_id=>({message_id:message.id,household_id:householdId,recipient_user_id})));
-    if(recipientError)throw recipientError;
-    e.target.reset();closeCreateForm("family-message-form");
-    const pushResult=await supabase.functions.invoke("family-push",{body:{mode:"message",message_id:message.id}});
-    msg("family-message-status",pushResult.error?"แปะโพสต์อิทแล้ว แต่การแจ้งเตือนยังไม่พร้อม 💛":"แปะโพสต์อิทแล้ว 💛",true);msg("app-notice","สร้างโพสต์อิทแล้ว",true);
-    await loadFamilyMessages();
-  }catch(err){msg("family-message-status",err.message||"ส่งโพสต์อิทไม่สำเร็จ");}
-  finally{button.disabled=false;}
+ e.preventDefault();const title=$("family-message-title").value.trim(),body=$("family-message-body").value.trim(),selected=[...$("family-message-recipients").querySelectorAll("input:checked")].map(x=>x.value);
+ if(!title||!body){msg("family-message-status","ใส่หัวข้อและข้อความก่อนนะ");return;}if(!selected.length){msg("family-message-status","เลือกคนที่ตอบกลับได้อย่างน้อย 1 คนก่อนนะ");return;}
+ const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
+ try{
+  const {data:message,error}=await supabase.from("family_messages").insert({household_id:householdId,kind:$("family-message-kind").value,title,body,sender_user_id:user.id}).select("*").single();if(error)throw error;
+  const {error:recipientError}=await supabase.from("family_message_recipients").insert(selected.map(recipient_user_id=>({message_id:message.id,household_id:householdId,recipient_user_id})));if(recipientError)throw recipientError;
+  e.target.reset();closeCreateForm("family-message-form");msg("family-message-status","แปะโพสต์อิทบนกระดานแล้ว 💛",true);selectedPostDate=localDate();$("family-message-date").value=selectedPostDate;await loadFamilyMessages();
+ }catch(err){msg("family-message-status",err.message||"สร้างโพสต์อิทไม่สำเร็จ");}finally{button.disabled=false;}
 });
-document.addEventListener("submit",async event=>{
-  const form=event.target.closest("[data-reply-message]");if(!form)return;
-  event.preventDefault();
-  const chosen=form.querySelector("[data-reply-option]")?.value||"";
-  const typed=form.querySelector("textarea").value.trim();
-  const body=typed||chosen;if(!body)return;
-  const button=form.querySelector("button");button.disabled=true;
-  try{
-    const {error}=await supabase.from("family_message_replies").insert({message_id:form.dataset.replyMessage,household_id:householdId,author_user_id:user.id,body});
-    if(error)throw error;
-    await loadFamilyMessages();
-  }catch(err){alert(err.message||"ส่งคำตอบไม่สำเร็จ");}
-  finally{button.disabled=false;}
-});
-
 async function loadAppointments(){
   const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).order("appointment_at",{ascending:true});
   if(error){msg("appointment-message",error.message);return;} appointments=data||[];
