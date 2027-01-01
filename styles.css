@@ -178,7 +178,7 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 
 
 /* Date-scoped family home controls */
-#tab-home .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#tab-home .summary-grid{grid-template-columns:1fr}
 .home-date-picker{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#67594d;font-size:12px;font-weight:600}
 .home-date-picker input{width:auto;min-width:145px;min-height:38px;padding:7px 9px;border:1px solid #cfc2b3;border-radius:10px;background:#fffdf9;color:#3e352d}
 .home-date-picker .muted{font-weight:400}
