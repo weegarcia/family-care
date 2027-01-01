@@ -399,7 +399,9 @@ function renderHomeCalendar(selectedDate){
   const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
   $("home-calendar-month").textContent=calendarMonth.toLocaleDateString("th-TH",{month:"long",year:"numeric"});
   const offset=(new Date(year,month,1).getDay()+6)%7;
-  const cells=Array.from({length:42},(_,i)=>{
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const cellCount=Math.ceil((offset+daysInMonth)/7)*7;
+  const cells=Array.from({length:cellCount},(_,i)=>{
     const date=new Date(year,month,1-offset+i),value=localDate(date),events=homeEventsForDate(value);
     const dots=[["care",events.care],["appointment",events.appointments],["chore",events.chores],["note",events.notes]].filter(x=>x[1]>0).map(([type])=>'<i class="calendar-dot '+type+'" aria-hidden="true"></i>').join("");
     const classes=["calendar-day",date.getMonth()!==month?"outside-month":"",value===selectedDate?"selected":"",value===localDate()?"today":""].filter(Boolean).join(" ");
