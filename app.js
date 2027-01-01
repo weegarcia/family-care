@@ -713,7 +713,7 @@ $("appointment-form").addEventListener("submit",async(e)=>{
 });
 document.addEventListener("click",async event=>{
  const editAppt=event.target.closest("[data-edit-appointment]");
- if(editAppt){const a=appointments.find(x=>x.id===editAppt.dataset.editAppointment);if(!a)return;
+ if(editAppt){const a=appointments.find(x=>x.id===editAppt.dataset.editAppointment);if(!a||!canEditRecord(a.created_by,a.subject_profile_id))return;
   const hospital=prompt("แก้ไขเรื่อง/ธุระ",a.hospital_name||"");if(hospital===null)return;
   const department=prompt("แก้ไขสถานที่",a.department||"");if(department===null)return;
   const dateValue=prompt("วันและเวลา (YYYY-MM-DDTHH:mm)",localDateTimeValue(new Date(a.appointment_at)));if(dateValue===null)return;
@@ -724,7 +724,7 @@ document.addEventListener("click",async event=>{
  const deleteAppt=event.target.closest("[data-delete-appointment]");
   if(deleteAppt){const a=appointments.find(x=>x.id===deleteAppt.dataset.deleteAppointment);if(!a||!canEditRecord(a.created_by,a.subject_profile_id)||!confirm("ยืนยันลบนัดหมายนี้ถาวรหรือไม่?"))return;const {error}=await supabase.from("appointments").delete().eq("id",a.id).eq("household_id",householdId);if(error){alert("ลบนัดไม่สำเร็จ: "+error.message);return;}await loadAppointments();renderHome();return;}
   const cancelAppt=event.target.closest("[data-cancel-appointment]");
- if(cancelAppt){const a=appointments.find(x=>x.id===cancelAppt.dataset.cancelAppointment);if(!a||!confirm("ยืนยันยกเลิกนัดนี้? ประวัติจะยังคงอยู่"))return;
+ if(cancelAppt){const a=appointments.find(x=>x.id===cancelAppt.dataset.cancelAppointment);if(!a||!canEditRecord(a.created_by,a.subject_profile_id)||!confirm("ยืนยันยกเลิกนัดนี้? ประวัติจะยังคงอยู่"))return;
   const {error}=await supabase.from("appointments").update({status:"cancelled"}).eq("id",a.id).eq("household_id",householdId);
   if(error){alert("ยกเลิกนัดไม่สำเร็จ: "+error.message);return;}await loadAppointments();renderHome();
  }
