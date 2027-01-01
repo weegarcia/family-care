@@ -156,3 +156,22 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .med-log-row small{grid-column:1/-1;color:#75685c;overflow-wrap:anywhere}
 .med-log-row strong{color:#5b6e4f}
 @media(max-width:700px){.medicine-list{grid-template-columns:1fr}.heading-actions{justify-content:flex-end}.add-button{min-height:40px}}
+
+/* Medication schedule entry: one clear row per confirmed time slot. */
+.med-schedule-editor{border:1px solid #e7ded2;border-radius:13px;padding:13px;margin:0 0 14px;min-width:0}
+.med-schedule-editor legend{font-size:13px;font-weight:700;color:#5d4a39;padding:0 6px}
+.med-schedule-rows{display:grid;gap:10px;margin:10px 0}
+.med-schedule-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid #e7ded2;border-radius:11px;background:#fffaf3}
+.med-schedule-row>label{margin:0!important;min-width:0}
+.med-dose-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.med-dose-fields label{margin:0!important;min-width:0}
+.med-custom-days{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.med-custom-days label{display:flex;align-items:center;gap:5px;margin:0!important;padding:6px 8px;border:1px solid #ded4c8;border-radius:8px;background:#fff;font-size:11px!important}
+.med-custom-days input{width:16px;min-height:16px;padding:0;accent-color:#66503e}
+.med-schedule-row .med-remove-row{justify-self:start}
+.task-progress-card{min-width:0}
+.task-progress-track{height:8px;border-radius:99px;background:#ddd4c8;overflow:hidden;margin-top:9px}
+.task-progress-track>span{display:block;width:0;height:100%;border-radius:99px;background:#54835d;transition:width .2s ease}
+.task-progress-card small{display:block;margin-top:6px;color:#6f6256;font-size:11px}
+@media(min-width:681px){#tab-today .task-progress-card{max-width:360px}}
+@media(max-width:480px){.med-schedule-row{grid-template-columns:1fr}.med-custom-days{grid-column:1}.med-schedule-row .med-remove-row{width:100%}}
