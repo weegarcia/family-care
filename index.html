@@ -130,7 +130,7 @@
       <section id="tab-family-messages" class="tab-panel hidden">
         <div class="section-heading"><div><p class="eyebrow">LITTLE FAMILY NOTES</p><h2>บอร์ดโพสต์อิทของเรา 💌</h2></div><button type="button" class="add-button" data-toggle-form="family-message-form">+ สร้างโพสต์อิท</button></div>
         <p class="home-welcome">ฝากข้อความถึงกันได้ ทุกคนอ่านได้ แต่ตอบกลับได้เฉพาะคนที่ถูกเลือกนะ ♡</p>
-        <div class="push-setup panel"><div><strong>🔔 แจ้งเตือนโพสต์อิท</strong><small id="push-status">เปิดแจ้งเตือนบนอุปกรณ์นี้ เพื่อไม่พลาดข้อความใหม่</small></div><button id="enable-push" class="mini-button" type="button">เปิดแจ้งเตือน</button></div>
+        
         <form id="family-message-form" class="panel form-grid hidden">
           <h3 class="full">แปะโพสต์อิทใบใหม่</h3>
           <label>แบบไหน<select id="family-message-kind"><option value="message">ฝากข้อความ</option><option value="question">ฝากถาม / ขอคำตอบ</option><option value="note">โน้ตเตือนความจำ</option></select></label>
@@ -141,8 +141,9 @@
           <button class="primary full" type="submit">แปะโพสต์อิท 💛</button>
           <p id="family-message-status" class="message full" aria-live="polite"></p>
         </form>
-        <div class="section-heading"><h3>โพสต์อิทในบ้าน</h3><span class="muted">ข้อความใหม่อยู่ด้านบน</span></div>
+        <div class="section-heading postit-date-heading"><h3>กระดานของวันที่เลือก</h3><div class="postit-date-controls"><label for="family-message-date">วันที่</label><input id="family-message-date" type="date"><button id="family-message-today" type="button" class="mini-button">วันนี้</button></div></div>
         <div id="family-message-board" class="postit-board"><p class="empty">กำลังโหลดโพสต์อิท…</p></div>
+        <dialog id="family-chat-dialog" class="family-chat-dialog" aria-labelledby="family-chat-title"><header class="family-chat-header"><div><p class="eyebrow">FAMILY CONVERSATION</p><h2 id="family-chat-title">บทสนทนา</h2><small id="family-chat-subtitle"></small></div><button id="family-chat-close" class="dialog-close" type="button">ปิด</button></header><div id="family-chat-messages" class="family-chat-messages" aria-live="polite"></div><div id="family-chat-quick-replies" class="family-chat-quick-replies"></div><form id="family-chat-reply-form" class="family-chat-compose"><textarea id="family-chat-input" rows="2" maxlength="2000" placeholder="พิมพ์ข้อความตอบกลับ..." required></textarea><button class="primary" type="submit">ส่ง</button><p id="family-chat-status" class="message"></p></form><p id="family-chat-readonly" class="family-chat-readonly hidden">โพสต์นี้เปิดให้อ่านได้ แต่ผู้โพสต์ยังไม่ได้เลือกให้คุณตอบกลับ ♡</p></dialog>
       </section>
       <section id="tab-medicines" class="tab-panel hidden">
         <div class="section-heading"><div><p class="eyebrow">MEDICATION RECORD</p><h2>ทะเบียนยา</h2></div><button type="button" class="add-button" data-toggle-form="medicine-form">+ เพิ่มทะเบียนยา</button></div>
