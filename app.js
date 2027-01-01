@@ -349,7 +349,7 @@ document.addEventListener("click",async event=>{
   show("tab-"+target);
   if(target==="family-messages")await markFamilyMessagesRead();
   const formId=btn.dataset.showForm;
-  if(formId){show(formId);document.querySelectorAll("[data-toggle-form]").forEach(b=>{if(b.dataset.toggleForm===formId)b.setAttribute("aria-expanded","true");});$(formId).scrollIntoView({behavior:"smooth",block:"start"});}
+  if(formId){show(formId);if(formId==="task-form")$("task-date").value=selectedTaskDate;document.querySelectorAll("[data-toggle-form]").forEach(b=>{if(b.dataset.toggleForm===formId)b.setAttribute("aria-expanded","true");});$(formId).scrollIntoView({behavior:"smooth",block:"start"});}
   if(btn.closest(".quick-create"))btn.closest(".quick-create").open=false;
 });
 document.addEventListener("click",event=>{
@@ -358,7 +358,7 @@ document.addEventListener("click",event=>{
   const opening=form.classList.contains("hidden");
   form.classList.toggle("hidden",!opening);
   btn.setAttribute("aria-expanded",String(opening));
-  if(opening)form.scrollIntoView({behavior:"smooth",block:"start"});
+  if(opening){if(btn.dataset.toggleForm==="task-form")$("task-date").value=selectedTaskDate;form.scrollIntoView({behavior:"smooth",block:"start"});}
 });
 function renderTaskFilters(){
   const profiles=members.filter(p=>p.canView||p.canManage);
