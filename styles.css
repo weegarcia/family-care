@@ -233,3 +233,30 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 @media(max-width:390px){.postit-board-wall{grid-template-columns:1fr}.postit-open{min-height:155px}}
 
 .family-chat-quick-replies{display:flex;flex-wrap:wrap;gap:6px;padding:8px 11px 0;background:#fffdf9}.family-chat-quick-replies:empty{display:none}.family-chat-quick-replies .mini-button{min-height:34px;border-radius:999px}
+
+/* Keep the family conversation inside the visible mobile viewport. */
+.family-chat-dialog[open]{display:flex;flex-direction:column;min-height:0}
+.family-chat-header,.family-chat-quick-replies,.family-chat-compose,.family-chat-readonly{flex:0 0 auto;min-width:0}
+.family-chat-messages{flex:1 1 auto;height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(max-width:680px){
+  .family-chat-dialog[open]{
+    position:fixed;
+    inset:max(env(safe-area-inset-top),8px) max(env(safe-area-inset-right),8px) max(env(safe-area-inset-bottom),8px) max(env(safe-area-inset-left),8px);
+    width:auto;
+    height:auto;
+    min-width:0;
+    max-width:none;
+    max-height:none;
+    margin:0;
+    border-radius:16px;
+  }
+  .family-chat-header{gap:8px;padding:12px 13px}
+  .family-chat-header>div{min-width:0;flex:1}
+  .family-chat-header h2{overflow-wrap:anywhere;font-size:17px}
+  .family-chat-header .dialog-close{flex:0 0 auto}
+  .family-chat-messages{padding:12px 10px}
+  .family-chat-compose{padding:9px 10px calc(9px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  .family-chat-compose textarea{min-width:0;max-height:22dvh}
+  .family-chat-compose button{min-width:52px;padding-left:12px;padding-right:12px}
+  .family-chat-quick-replies{padding:7px 10px 0;max-height:18dvh;overflow-y:auto}
+}
