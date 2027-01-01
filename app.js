@@ -277,7 +277,7 @@ async function loadMembers(){
     const avatar_key=form.elements.avatar_key.value,theme_color=form.elements.theme_color.value;
     if(!Object.hasOwn(profileAvatars,avatar_key)||!profileThemes.some(t=>t.value===theme_color)){msg("profile-message","เลือกไอคอนหรือสีที่กำหนดไว้เท่านั้น");return;}
     const button=form.querySelector('button[type="submit"]');button.disabled=true;
-    try{const {error}=form.dataset.profileStyleSelf==="true"?await supabase.rpc("update_own_family_profile_style",{p_avatar_key:avatar_key,p_theme_color:theme_color}):await supabase.from("family_profiles").update({avatar_key,theme_color}).eq("id",profileId);if(error)throw error;msg("profile-message","บันทึกไอคอนและสีแล้ว",true);await loadMembers();}
+    try{const {error}=await supabase.from("family_profiles").update({avatar_key,theme_color}).eq("id",profileId);if(error)throw error;msg("profile-message","บันทึกไอคอนและสีแล้ว",true);await loadMembers();}
     catch(err){msg("profile-message",err.message||"บันทึกไม่สำเร็จ");}
     finally{button.disabled=false;}
   }));
