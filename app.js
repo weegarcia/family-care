@@ -591,7 +591,7 @@ $("household-chore-form").addEventListener("submit",async(e)=>{
 });
 document.addEventListener("click",async(event)=>{
   const edit=event.target.closest("[data-edit-chore]");
-  if(edit){const chore=householdChores.find(c=>c.id===edit.dataset.editChore);if(!chore)return;
+  if(edit){const chore=householdChores.find(c=>c.id===edit.dataset.editChore);if(!chore||!canEditRecord(chore.created_by,chore.assigned_profile_id))return;
     const title=prompt("แก้ไขรายการ",chore.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่องาน");return;}
     const details=prompt("รายละเอียด",chore.details||"");if(details===null)return;
     const choices=members.map((p,i)=>(i+1)+". "+p.display_name).join("\n");
@@ -604,9 +604,9 @@ document.addEventListener("click",async(event)=>{
     if(error){alert("แก้ไขรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
   }
   const del=event.target.closest("[data-delete-chore]");
-  if(del){const chore=householdChores.find(c=>c.id===del.dataset.deleteChore);if(!chore||chore.status!=="pending")return;
+  if(del){const chore=householdChores.find(c=>c.id===del.dataset.deleteChore);if(!chore||!canEditRecord(chore.created_by,chore.assigned_profile_id))return;
     if(!confirm("ยืนยันลบรายการนี้ถาวรหรือไม่?"))return;
-    const {error}=await supabase.from("household_chores").delete().eq("id",chore.id).eq("household_id",householdId).eq("status","pending");
+    const {error}=await supabase.from("household_chores").delete().eq("id",chore.id).eq("household_id",householdId);
     if(error){alert("ลบรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
   }
   const button=event.target.closest("[data-chore-status]");
