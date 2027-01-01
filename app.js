@@ -542,8 +542,13 @@ document.addEventListener("click",async(event)=>{
   if(edit){const chore=householdChores.find(c=>c.id===edit.dataset.editChore);if(!chore)return;
     const title=prompt("แก้ไขรายการ",chore.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่องาน");return;}
     const details=prompt("รายละเอียด",chore.details||"");if(details===null)return;
+    const choices=members.map((p,i)=>(i+1)+". "+p.display_name).join("\\n");
+    const currentAssignee=members.findIndex(p=>p.id===chore.assigned_profile_id);
+    const assigneeChoice=prompt("มอบหมายให้ใคร? พิมพ์เลข 0 หากไม่ระบุ\\n0. ไม่ระบุ\\n"+choices,String(currentAssignee<0?0:currentAssignee+1));if(assigneeChoice===null)return;
+    const assigneeIndex=Number(assigneeChoice),assignedProfileId=assigneeIndex===0?null:members[assigneeIndex-1]?.id;
+    if(!Number.isInteger(assigneeIndex)||assigneeIndex<0||assigneeIndex>members.length){alert("เลือกผู้รับมอบหมายไม่ถูกต้อง");return;}
     const due=prompt("กำหนดวันเวลา (YYYY-MM-DDTHH:mm) เว้นว่างได้",chore.due_at?localDateTimeValue(new Date(chore.due_at)):"");if(due===null)return;
-    const {error}=await supabase.from("household_chores").update({title:title.trim(),details:details.trim()||null,due_at:due.trim()?new Date(due).toISOString():null,updated_by:user.id}).eq("id",chore.id).eq("household_id",householdId);
+    const {error}=await supabase.from("household_chores").update({title:title.trim(),details:details.trim()||null,assigned_profile_id:assignedProfileId,due_at:due.trim()?new Date(due).toISOString():null,updated_by:user.id}).eq("id",chore.id).eq("household_id",householdId);
     if(error){alert("แก้ไขรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
   }
   const del=event.target.closest("[data-delete-chore]");
