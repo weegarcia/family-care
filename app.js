@@ -15,6 +15,7 @@ let lastTaskDate = localDate();
 let selectedTaskDate = localDate();
 let appointments = [];
 let medications = [];
+let editingMedicationId = null;
 let medicationLogs = [];
 let householdChores = [];
 let familyMessages = [];
@@ -804,26 +805,37 @@ async function loadMedicines(){
   refreshTaskMedicationSelect();
 }
 $("medicine-form").addEventListener("submit",async(e)=>{
-  e.preventDefault();
-  const subject=$("med-profile").value;if(!subject){msg("medicine-message","เลือกประวัติสมาชิกก่อนนะ");return;}
-  const parsed=collectMedicationSchedule();if(parsed.error){msg("medicine-message",parsed.error);return;}
-  const stockRaw=$("med-stock").value,stockUnit=$("med-stock-unit").value.trim();
-  if(stockRaw!==""&&!stockUnit){msg("medicine-message","ระบุหน่วยนับของสต็อกด้วยนะ เช่น เม็ด หรือ ml");return;}
-  if(stockRaw!==""&&parsed.schedule.some(s=>s.unit!==stockUnit)){msg("medicine-message","หน่วยในตารางกินยาต้องตรงกับหน่วยสต็อก เพื่อคำนวณจำนวนคงเหลือได้ถูกต้อง");return;}
-  let packageImagePath=null;
-  const imageFile=$("med-package-image").files[0];
-  if(imageFile){
-    if(imageFile.size>5*1024*1024||!["image/jpeg","image/png","image/webp","image/heic"].includes(imageFile.type)){msg("medicine-message","ภาพต้องเป็น JPG, PNG, WEBP หรือ HEIC และไม่เกิน 5 MB");return;}
-    const ext=imageFile.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
-    packageImagePath=householdId+"/"+subject+"/"+crypto.randomUUID()+"."+ext;
-    const {error:uploadError}=await supabase.storage.from("medication-packages").upload(packageImagePath,imageFile,{contentType:imageFile.type,upsert:false});
-    if(uploadError){msg("medicine-message","อัปโหลดภาพไม่สำเร็จ: "+uploadError.message);return;}
-  }
-  const payload={household_id:householdId,subject_profile_id:subject,thai_name:$("med-thai").value.trim()||null,english_name:$("med-english").value.trim()||null,generic_name:$("med-generic").value.trim()||null,strength_and_form:$("med-strength").value.trim()||null,directions:$("med-directions").value.trim()||null,special_warnings:$("med-warnings").value.trim()||null,package_image_path:packageImagePath,schedule:parsed.schedule,stock_quantity:stockRaw===""?null:Number(stockRaw),stock_unit:stockRaw===""?null:stockUnit,low_stock_threshold:$("med-low-stock").value===""?null:Number($("med-low-stock").value),expiry_date:$("med-expiry").value||null,source_type:$("med-source").value,source_note:$("med-source-note").value.trim()||null,verification_status:$("med-verified").value,verified_by:$("med-verified").value==="verified"?user.id:null,verified_at:$("med-verified").value==="verified"?new Date().toISOString():null,created_by:user.id};
-  if(!payload.thai_name&&!payload.english_name&&!payload.generic_name){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message","กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");return;}
-  if(payload.verification_status==="verified"&&!payload.directions){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message","ถ้าจะยืนยันว่าตรวจสอบแล้ว กรุณาบันทึกวิธีใช้ที่ตรวจจากฉลากหรือผู้เชี่ยวชาญก่อน");return;}
-  const {error}=await supabase.from("medications").insert(payload);if(error){if(packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message",error.message);return;}
-  e.target.reset();closeCreateForm("medicine-form");msg("medicine-message","บันทึกทะเบียนยาแล้ว",true);msg("app-notice","บันทึกทะเบียนยาแล้ว",true);await loadMedicines();
+ e.preventDefault();
+ const subject=$("med-profile").value;if(!subject){msg("medicine-message","เลือกประวัติสมาชิกก่อนนะ");return;}
+ const parsed=collectMedicationSchedule();if(parsed.error){msg("medicine-message",parsed.error);return;}
+ const stockRaw=$("med-stock").value,stockUnit=$("med-stock-unit").value.trim();
+ if(!editingMedicationId&&stockRaw!==""&&!stockUnit){msg("medicine-message","ระบุหน่วยนับของสต็อกด้วยนะ เช่น เม็ด หรือ ml");return;}
+ if(!editingMedicationId&&stockRaw!==""&&parsed.schedule.some(s=>s.unit!==stockUnit)){msg("medicine-message","หน่วยในตารางกินยาต้องตรงกับหน่วยสต็อก เพื่อคำนวณจำนวนคงเหลือได้ถูกต้อง");return;}
+ const editing=editingMedicationId?medications.find(m=>m.id===editingMedicationId):null;
+ let packageImagePath=editing?.package_image_path||null;
+ const imageFile=$("med-package-image").files[0];
+ if(imageFile){
+  if(imageFile.size>5*1024*1024||!["image/jpeg","image/png","image/webp","image/heic"].includes(imageFile.type)){msg("medicine-message","ภาพต้องเป็น JPG, PNG, WEBP หรือ HEIC และไม่เกิน 5 MB");return;}
+  const ext=imageFile.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+  packageImagePath=householdId+"/"+subject+"/"+crypto.randomUUID()+"."+ext;
+  const {error:uploadError}=await supabase.storage.from("medication-packages").upload(packageImagePath,imageFile,{contentType:imageFile.type,upsert:false});
+  if(uploadError){msg("medicine-message","อัปโหลดภาพไม่สำเร็จ: "+uploadError.message);return;}
+ }
+ const payload={household_id:householdId,subject_profile_id:subject,thai_name:$("med-thai").value.trim()||null,english_name:$("med-english").value.trim()||null,generic_name:$("med-generic").value.trim()||null,strength_and_form:$("med-strength").value.trim()||null,directions:$("med-directions").value.trim()||null,special_warnings:$("med-warnings").value.trim()||null,package_image_path:packageImagePath,schedule:parsed.schedule,low_stock_threshold:$("med-low-stock").value===""?null:Number($("med-low-stock").value),expiry_date:$("med-expiry").value||null,source_type:$("med-source").value,source_note:$("med-source-note").value.trim()||null,verification_status:$("med-verified").value,verified_by:$("med-verified").value==="verified"?user.id:null,verified_at:$("med-verified").value==="verified"?new Date().toISOString():null};
+ if(!editing){payload.stock_quantity=stockRaw===""?null:Number(stockRaw);payload.stock_unit=stockRaw===""?null:stockUnit;payload.created_by=user.id;}
+ if(!payload.thai_name&&!payload.english_name&&!payload.generic_name){if(imageFile&&packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message","กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");return;}
+ if(payload.verification_status==="verified"&&!payload.directions){if(imageFile&&packageImagePath)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message","ถ้าจะยืนยันว่าตรวจสอบแล้ว กรุณาบันทึกวิธีใช้ที่ตรวจจากฉลากหรือผู้เชี่ยวชาญก่อน");return;}
+ const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
+ try{
+  let result;
+  if(editing){result=await supabase.from("medications").update({...payload,updated_by:user.id}).eq("id",editing.id).eq("household_id",householdId);}
+  else{result=await supabase.from("medications").insert(payload);}
+  if(result.error)throw result.error;
+  if(editing&&imageFile&&editing.package_image_path)await supabase.storage.from("medication-packages").remove([editing.package_image_path]);
+  editingMedicationId=null;e.target.reset();$("medicine-form").querySelector("h3").textContent="เพิ่มข้อมูลยา";button.textContent="บันทึกทะเบียนยา";$("med-stock").disabled=false;$("med-stock-unit").disabled=false;closeCreateForm("medicine-form");
+  msg("medicine-message",editing?"แก้ไขทะเบียนยาแล้ว":"บันทึกทะเบียนยาแล้ว",true);msg("app-notice",editing?"แก้ไขทะเบียนยาแล้ว":"บันทึกทะเบียนยาแล้ว",true);await loadMedicines();
+ }catch(err){if(imageFile&&packageImagePath&&packageImagePath!==editing?.package_image_path)await supabase.storage.from("medication-packages").remove([packageImagePath]);msg("medicine-message",err.message||"บันทึกทะเบียนยาไม่สำเร็จ");}
+ finally{button.disabled=false;}
 });
 document.addEventListener("click",async event=>{
     const editMedButton=event.target.closest("[data-edit-medication]");
