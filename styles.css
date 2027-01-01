@@ -233,3 +233,78 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 @media(max-width:390px){.postit-board-wall{grid-template-columns:1fr}.postit-open{min-height:155px}}
 
 .family-chat-quick-replies{display:flex;flex-wrap:wrap;gap:6px;padding:8px 11px 0;background:#fffdf9}.family-chat-quick-replies:empty{display:none}.family-chat-quick-replies .mini-button{min-height:34px;border-radius:999px}
+
+/* Keep the family conversation inside the visible mobile viewport. */
+.family-chat-dialog[open]{display:flex;flex-direction:column;min-height:0}
+.family-chat-header,.family-chat-quick-replies,.family-chat-compose,.family-chat-readonly{flex:0 0 auto;min-width:0}
+.family-chat-messages{flex:1 1 auto;height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(max-width:680px){
+  .family-chat-dialog[open]{
+    position:fixed;
+    inset:max(env(safe-area-inset-top),8px) max(env(safe-area-inset-right),8px) max(env(safe-area-inset-bottom),8px) max(env(safe-area-inset-left),8px);
+    width:auto;
+    height:auto;
+    min-width:0;
+    max-width:none;
+    max-height:none;
+    margin:0;
+    border-radius:16px;
+  }
+  .family-chat-header{gap:8px;padding:12px 13px}
+  .family-chat-header>div{min-width:0;flex:1}
+  .family-chat-header h2{overflow-wrap:anywhere;font-size:17px}
+  .family-chat-header .dialog-close{flex:0 0 auto}
+  .family-chat-messages{padding:12px 10px}
+  .family-chat-compose{padding:9px 10px calc(9px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  .family-chat-compose textarea{min-width:0;max-height:22dvh}
+  .family-chat-compose button{min-width:52px;padding-left:12px;padding-right:12px}
+  .family-chat-quick-replies{padding:7px 10px 0;max-height:18dvh;overflow-y:auto}
+}
+
+/* Per-account pastel theme: the signed-in user's own profile drives the whole app. */
+:root{
+  --user-theme:#E6E0D5;
+  --user-theme-page:#f5f2ec;
+  --user-theme-highlight:#fffdf8;
+  --user-theme-panel:#fffdf9;
+  --user-theme-border:#e1d9cc;
+  --user-theme-accent:#6B5B43;
+  --user-theme-accent-hover:#554733;
+}
+body{
+  background:radial-gradient(circle at 12% 0%,var(--user-theme-highlight) 0,transparent 34rem),var(--user-theme-page);
+}
+.topbar{
+  background:color-mix(in srgb,var(--user-theme-page) 94%,transparent);
+  border-bottom-color:var(--user-theme-border);
+}
+.brand-mark{background:var(--user-theme);color:var(--user-theme-accent)}
+.panel,.summary-card,.medicine-card,.profile-dialog-content{
+  background-color:var(--user-theme-panel);
+  border-color:var(--user-theme-border);
+}
+.tabs .tab{border-color:var(--user-theme-border);background:var(--user-theme-panel)}
+.tabs .tab.active,.primary{
+  background:var(--user-theme-accent);
+  border-color:var(--user-theme-accent);
+  color:#fff;
+}
+.primary:hover{background:var(--user-theme-accent-hover)}
+.mini-button,.add-button{
+  border-color:var(--user-theme-border);
+  background:var(--user-theme);
+  color:#302d29;
+}
+.mini-button:hover,.add-button:hover{background:var(--user-theme-border)}
+.quick-create-menu{background:var(--user-theme-panel);border-color:var(--user-theme-border)}
+.quick-create-menu button:hover{background:var(--user-theme)}
+.member-chip{background:var(--user-theme);color:#302d29}
+.family-chat-dialog{border-color:var(--user-theme-border)}
+.family-chat-header,.family-chat-compose,.family-chat-readonly{
+  background:var(--user-theme-panel);
+  border-color:var(--user-theme-border);
+}
+.family-chat-messages{background:var(--user-theme-page)}
+.family-chat-compose button{background:var(--user-theme-accent);color:#fff;border-color:var(--user-theme-accent)}
+.family-chat-compose button:hover{background:var(--user-theme-accent-hover)}
+:focus-visible{outline-color:var(--user-theme-accent)}
