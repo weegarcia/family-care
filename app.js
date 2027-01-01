@@ -689,12 +689,13 @@ function collectMedicationSchedule(){
 function addMedicationScheduleRow(){
   const row=document.createElement("div");
   row.className="med-schedule-row";
-  row.innerHTML='<label>วันที่<select class="med-days"><option value="daily">ทุกวัน</option><option value="weekdays">จันทร์–ศุกร์</option><option value="weekends">เสาร์–อาทิตย์</option><option value="custom">เลือกวันเอง</option></select></label><div class="med-custom-days hidden"><label><input type="checkbox" value="0"> จ.</label><label><input type="checkbox" value="1"> อ.</label><label><input type="checkbox" value="2"> พ.</label><label><input type="checkbox" value="3"> พฤ.</label><label><input type="checkbox" value="4"> ศ.</label><label><input type="checkbox" value="5"> ส.</label><label><input type="checkbox" value="6"> อา.</label></div><label>เวลา<input class="med-time" type="time" value="20:00"></label><div class="med-dose-fields"><label>จำนวน<input class="med-amount" type="number" min="0.001" step="0.001" value="1"></label><label>หน่วย<input class="med-unit" maxlength="30" placeholder="เช่น เม็ด" value="เม็ด"></label></div><button type="button" class="mini-button med-remove-row">ลบช่วงเวลานี้</button>';
+  row.innerHTML='<label>วันที่<select class="med-days"><option value="daily">ทุกวัน</option><option value="weekdays">จันทร์–ศุกร์</option><option value="weekends">เสาร์–อาทิตย์</option><option value="custom">เลือกวันเอง</option></select></label><div class="med-custom-days hidden"><label><input type="checkbox" value="0"> จ.</label><label><input type="checkbox" value="1"> อ.</label><label><input type="checkbox" value="2"> พ.</label><label><input type="checkbox" value="3"> พฤ.</label><label><input type="checkbox" value="4"> ศ.</label><label><input type="checkbox" value="5"> ส.</label><label><input type="checkbox" value="6"> อา.</label></div><label>เวลา<input class="med-time" type="time" value=""></label><div class="med-dose-fields"><label>จำนวน<input class="med-amount" type="number" min="0.001" step="0.001" value=""></label><label>หน่วย<input class="med-unit" maxlength="30" placeholder="เช่น เม็ด" value=""></label></div><button type="button" class="mini-button med-remove-row">ลบช่วงเวลานี้</button>';
   $("med-schedule-rows").append(row);syncMedicationScheduleRows();
 }
 function syncMedicationScheduleRows(){
-  const rows=[...$("med-schedule-rows").querySelectorAll(".med-schedule-row")];
-  rows.forEach(row=>{row.querySelector(".med-remove-row").disabled=rows.length===1;});
+  const container=$("med-schedule-rows"),rows=[...container.querySelectorAll(".med-schedule-row")];
+  const empty=container.querySelector(".empty");if(empty)empty.classList.toggle("hidden",rows.length>0);
+  rows.forEach(row=>{row.querySelector(".med-remove-row").disabled=false;});
 }
 $("med-add-schedule-row").addEventListener("click",addMedicationScheduleRow);
 $("med-schedule-rows").addEventListener("change",event=>{
