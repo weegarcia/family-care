@@ -425,7 +425,7 @@ function taskHtml(t){
   const status=t.todayLog?.status==="done"?"ทำแล้ว":t.todayLog?.status==="postponed"?"เลื่อน":t.todayLog?.status==="uncertain"?"ไม่แน่ใจ":"ยังไม่บันทึก";
   const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
   const subjectName=members.find(p=>p.id===t.subject_profile_id)?.display_name||(t.subject_profile_id?"ไม่ทราบชื่อ":"ประวัติเดิม");
-  return `<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>${esc(t.title)}</strong><span class="task-owner">ของ ${esc(subjectName)}</span></div><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div>${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}</div></div>`;
+  return `<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>${esc(t.title)}</strong><span class="task-owner">ของ ${esc(subjectName)}</span></div><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div><button type="button" class="mini-button" data-edit-task="${t.id}">แก้ไข</button><button type="button" class="mini-button" data-archive-task="${t.id}">หยุดรายการ</button>${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}</div></div>`;
 }
 async function logTask(id,status){
   const {error}=await supabase.from("care_task_logs").insert({household_id:householdId,task_id:id,task_date:localDate(),status,completed_by:status==="done"?user.id:null,recorded_by:user.id});
@@ -458,6 +458,16 @@ $("task-form").addEventListener("submit",async(e)=>{
   e.target.reset();refreshTaskMedicationSelect();closeCreateForm("task-form");msg("task-message","เพิ่มกิจวัตรแล้ว",true);msg("app-notice","เพิ่มกิจวัตรแล้ว",true);await loadTasks();renderToday();
 });
 
+
+document.addEventListener("click",async e=>{
+ const ec=e.target.closest("[data-edit-chore]");if(ec){const c=householdChores.find(x=>x.id===ec.dataset.editChore);if(!c)return;
+  const title=prompt("รายการ",c.title);if(title===null)return;const detail=prompt("รายละเอียด",c.details||"");if(detail===null)return;
+  const {error}=await supabase.from("household_chores").update({title:title.trim(),details:detail.trim()||null,updated_by:user.id}).eq("id",c.id).eq("household_id",householdId);
+  if(error)alert("แก้ไขรายการไม่สำเร็จ: "+error.message);else await loadHouseholdChores();return;}
+ const dc=e.target.closest("[data-delete-chore]");if(dc){if(!confirm("ยืนยันลบรายการนี้หรือไม่?"))return;const {error}=await supabase.from("household_chores").delete().eq("id",dc.dataset.deleteChore).eq("household_id",householdId);if(error)alert("ลบรายการไม่สำเร็จ: "+error.message);else await loadHouseholdChores();return;}
+ const et=e.target.closest("[data-edit-task]");if(et){const t=tasks.find(x=>x.id===et.dataset.editTask);if(!t)return;const title=prompt("รายการที่ต้องทำ",t.title);if(title===null)return;const detail=prompt("รายละเอียด",t.details||"");if(detail===null)return;const time=prompt("เวลา (HH:mm) หรือเว้นว่าง",t.scheduled_time?.slice(0,5)||"");if(time===null)return;const {error}=await supabase.from("care_tasks").update({title:title.trim(),details:detail.trim()||null,scheduled_time:time.trim()||null,updated_by:user.id}).eq("id",t.id).eq("household_id",householdId);if(error)alert("แก้ไขรายการไม่สำเร็จ: "+error.message);else{await loadTasks();renderToday();}return;}
+ const at=e.target.closest("[data-archive-task]");if(at){if(!confirm("หยุดรายการนี้หรือไม่? ประวัติการทำย้อนหลังจะยังอยู่"))return;const {error}=await supabase.from("care_tasks").update({is_active:false,updated_by:user.id}).eq("id",at.dataset.archiveTask).eq("household_id",householdId);if(error)alert("หยุดรายการไม่สำเร็จ: "+error.message);else{await loadTasks();renderToday();}}
+});
 
 async function loadHouseholdChores(){
   const {data,error}=await supabase.from("household_chores")
