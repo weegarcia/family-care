@@ -492,28 +492,12 @@ $("task-medication-select").addEventListener("change",()=>{
   else $("task-title").value="";
 });
 function taskHtml(t){
-  const status=t.todayLog?.status==="done"?"ทำแล้ว":t.todayLog?.status==="postponed"?"เลื่อน":t.todayLog?.status==="uncertain"?"ไม่แน่ใจ":"ยังไม่บันทึก";
-  const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
-  const subjectName=members.find(p=>p.id===t.subject_profile_id)?.display_name||(t.subject_profile_id?"ไม่ทราบชื่อ":"ประวัติเดิม");
-  return `<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>${esc(t.title)}</strong><span class="task-owner">ของ ${esc(subjectName)}</span></div><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div class="chore-actions">${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}<button type="button" class="mini-button" data-edit-task="${t.id}">แก้ไข</button><button type="button" class="mini-button" data-archive-task="${t.id}">ลบ</button></div></div>`;
+ const status=t.todayLog?.status==="done"?"ทำแล้ว":t.todayLog?.status==="postponed"?"เลื่อน":t.todayLog?.status==="uncertain"?"ไม่แน่ใจ":"ยังไม่บันทึก";
+ const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
+ const subjectName=members.find(p=>p.id===t.subject_profile_id)?.display_name||(t.subject_profile_id?"ไม่ทราบชื่อ":"ประวัติเดิม");
+ const controls=canEditRecord(t.created_by,t.subject_profile_id)?'<button type="button" class="mini-button" data-edit-task="'+t.id+'">แก้ไข</button><button type="button" class="mini-button" data-archive-task="'+t.id+'">เก็บเข้าคลัง</button>':"";
+ return '<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(t.title)+'</strong><span class="task-owner">ของ '+esc(subjectName)+'</span></div><small>'+esc(categoryNames[t.category]||t.category)+' · '+time+' · '+status+(t.details?" · "+esc(t.details):"")+'</small></div><div class="chore-actions">'+(t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':'<button class="mini-button" data-done="'+t.id+'">บันทึกว่าทำแล้ว</button>')+controls+'</div></div>';
 }
-document.addEventListener("click",async event=>{
- const editTask=event.target.closest("[data-edit-task]");
- if(editTask){const task=tasks.find(t=>t.id===editTask.dataset.editTask);if(!task)return;
-  if(task.todayLog?.status==="done"){alert("รายการนี้ทำเสร็จแล้ว แก้ไขไม่ได้เพื่อรักษาประวัติ");return;}
-  const title=prompt("แก้ไขชื่อกิจวัตร",task.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่อรายการ");return;}
-  const date=prompt("เริ่มทำวันที่ (YYYY-MM-DD)",task.scheduled_date||selectedTaskDate);if(date===null)return;
-  const time=prompt("เวลา (HH:mm) เว้นว่างได้",task.scheduled_time||"");if(time===null)return;
-  const details=prompt("รายละเอียดเพิ่มเติม",task.details||"");if(details===null)return;
-  const {error}=await supabase.from("care_tasks").update({title:title.trim(),scheduled_date:date,scheduled_time:time.trim()||null,details:details.trim()||null,updated_by:user.id}).eq("id",task.id).eq("household_id",householdId).eq("is_active",true);
-  if(error){alert("แก้ไขกิจวัตรไม่สำเร็จ: "+error.message);return;}await loadTasks(selectedTaskDate);renderToday();return;
- }
- const archiveTask=event.target.closest("[data-archive-task]");
- if(archiveTask){const task=tasks.find(t=>t.id===archiveTask.dataset.archiveTask);if(!task||!confirm("ยืนยันลบ/ปิดรายการนี้? ประวัติที่บันทึกไว้จะยังคงอยู่"))return;
-  const {error}=await supabase.from("care_tasks").update({is_active:false,updated_by:user.id}).eq("id",task.id).eq("household_id",householdId);
-  if(error){alert("ปิดรายการไม่สำเร็จ: "+error.message);return;}await loadTasks(selectedTaskDate);renderToday();
- }
-});
 async function logTask(id,status){
   const {error}=await supabase.from("care_task_logs").insert({household_id:householdId,task_id:id,task_date:selectedTaskDate,status,completed_by:status==="done"?user.id:null,recorded_by:user.id});
   if(error){alert("บันทึกไม่สำเร็จ: "+error.message);return;} await loadTasks(); renderToday();
@@ -558,14 +542,11 @@ async function loadHouseholdChores(){
   if(typeof renderHome==="function" && householdId) renderHome();
 }
 function householdChoreHtml(chore){
-  const assignee=members.find(p=>p.id===chore.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย";
-  const status=({pending:"รอทำ",in_progress:"กำลังทำ",done:"ทำเสร็จแล้ว",not_done:"ไม่ทำ"})[chore.status]||"รอทำ";
-  const actions=chore.status==="pending"
-    ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="in_progress">เริ่มทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">ทำเสร็จแล้ว</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="not_done">ไม่ทำ</button>'
-    :chore.status==="in_progress"
-      ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">กลับไปรอทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">ทำเสร็จแล้ว</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="not_done">ไม่ทำ</button>'
-      :'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">เปิดงานอีกครั้ง</button>';
-  return '<div class="list-item chore-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(chore.title)+'</strong><span class="chore-status '+chore.status+'">'+status+'</span></div><small>มอบหมายให้ '+esc(assignee)+' · '+(chore.due_at?dateTime(chore.due_at):"ไม่กำหนดเวลา")+(chore.details?"<br>"+esc(chore.details):"")+'</small></div><div class="chore-actions">'+actions+'<button type="button" class="mini-button" data-edit-chore="'+chore.id+'">แก้ไข</button>'+(chore.status==="pending"?'<button type="button" class="mini-button" data-delete-chore="'+chore.id+'">ลบ</button>':'')+'</div></div>';
+ const assignee=members.find(p=>p.id===chore.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย";
+ const status=({pending:"รอทำ",in_progress:"กำลังทำ",done:"ทำเสร็จแล้ว",not_done:"ไม่ทำ"})[chore.status]||"รอทำ";
+ const actions=chore.status==="pending"?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="in_progress">เริ่มทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">ทำเสร็จแล้ว</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="not_done">ไม่ทำ</button>':chore.status==="in_progress"?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">กลับไปรอทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">ทำเสร็จแล้ว</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="not_done">ไม่ทำ</button>':'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">เปิดงานอีกครั้ง</button>';
+ const controls=canEditRecord(chore.created_by,chore.assigned_profile_id)?'<button type="button" class="mini-button" data-edit-chore="'+chore.id+'">แก้ไข</button>'+(chore.status==="pending"?'<button type="button" class="mini-button" data-delete-chore="'+chore.id+'">ลบ</button>':'<button type="button" class="mini-button" data-archive-chore="'+chore.id+'">เก็บเข้าคลัง</button>'):"";
+ return '<div class="list-item chore-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(chore.title)+'</strong><span class="chore-status '+chore.status+'">'+status+'</span></div><small>มอบหมายให้ '+esc(assignee)+' · '+(chore.due_at?dateTime(chore.due_at):"ไม่กำหนดเวลา")+(chore.details?"<br>"+esc(chore.details):"")+'</small></div><div class="chore-actions">'+actions+controls+'</div></div>';
 }
 function renderHouseholdChores(){
   const open=householdChores.filter(c=>c.status==="pending"||c.status==="in_progress");
@@ -708,12 +689,15 @@ $("family-message-form").addEventListener("submit",async e=>{
  }catch(err){msg("family-message-status",err.message||"สร้างโพสต์อิทไม่สำเร็จ");}finally{button.disabled=false;}
 });
 async function loadAppointments(){
-  const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).order("appointment_at",{ascending:true});
-  if(error){msg("appointment-message",error.message);return;} appointments=data||[];
-  const html=appointments.length?appointments.map(a=>`<div class="list-item"><div><strong>${esc(a.hospital_name||"ระบุธุระ")}</strong><small>${esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")} · ${esc(a.department||"ไม่ระบุสถานที่")} · ${dateTime(a.appointment_at)} · ${a.status==="cancelled"?"ยกเลิกแล้ว":"นัดหมาย"}${a.details?" · "+esc(a.details):""}</small></div><div class="chore-actions">${a.status==="scheduled"?'<button type="button" class="mini-button" data-edit-appointment="'+a.id+'">แก้ไข</button><button type="button" class="mini-button" data-cancel-appointment="'+a.id+'">ยกเลิก</button>':'<span class="muted">เก็บประวัติไว้</span>'}</div></div>`).join(""):'<p class="empty">ยังไม่มีนัด</p>';
-  $("appointment-list").innerHTML=html;
-  const todays=appointments.filter(a=>a.status==="scheduled"&&localDate(new Date(a.appointment_at))===selectedTaskDate);
-  $("upcoming-appointments").innerHTML=todays.length?htmlFromAppointments(todays):'<p class="empty">ไม่มีนัดในวันที่เลือก</p>';
+ const {data,error}=await supabase.from("appointments").select("*").eq("household_id",householdId).order("appointment_at",{ascending:true});
+ if(error){msg("appointment-message",error.message);return;}appointments=data||[];
+ const html=appointments.length?appointments.map(a=>{
+  const controls=canEditRecord(a.created_by,a.subject_profile_id)?(a.status==="scheduled"?'<button type="button" class="mini-button" data-edit-appointment="'+a.id+'">แก้ไข</button><button type="button" class="mini-button" data-cancel-appointment="'+a.id+'">ยกเลิก</button><button type="button" class="mini-button" data-delete-appointment="'+a.id+'">ลบ</button>':'<span class="muted">เก็บประวัติไว้</span>'):"";
+  return '<div class="list-item"><div><strong>'+esc(a.hospital_name||"ระบุธุระ")+'</strong><small>'+esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")+' · '+esc(a.department||"ไม่ระบุสถานที่")+' · '+dateTime(a.appointment_at)+' · '+(a.status==="cancelled"?"ยกเลิกแล้ว":"นัดหมาย")+(a.details?" · "+esc(a.details):"")+'</small></div><div class="chore-actions">'+controls+'</div></div>';
+ }).join(""):'<p class="empty">ยังไม่มีนัด</p>';
+ $("appointment-list").innerHTML=html;
+ const todays=appointments.filter(a=>a.status==="scheduled"&&localDate(new Date(a.appointment_at))===selectedTaskDate);
+ $("upcoming-appointments").innerHTML=todays.length?htmlFromAppointments(todays):'<p class="empty">ไม่มีนัดในวันที่เลือก</p>';
 }
 function htmlFromAppointments(rows){return rows.map(a=>'<div class="list-item"><div><strong>'+esc(a.hospital_name||"ระบุธุระ")+'</strong><small>'+esc(members.find(p=>p.id===a.subject_profile_id)?.display_name||"ประวัติเดิม")+' · '+dateTime(a.appointment_at)+'</small></div><button type="button" class="mini-button" data-open-tab="appointments">ดูนัด</button></div>').join("");}
 $("appointment-form").addEventListener("submit",async(e)=>{
@@ -731,7 +715,9 @@ document.addEventListener("click",async event=>{
   const {error}=await supabase.from("appointments").update({hospital_name:hospital.trim()||null,department:department.trim()||null,appointment_at:new Date(dateValue).toISOString(),details:details.trim()||null}).eq("id",a.id).eq("household_id",householdId).eq("status","scheduled");
   if(error){alert("แก้ไขนัดไม่สำเร็จ: "+error.message);return;}await loadAppointments();renderHome();return;
  }
- const cancelAppt=event.target.closest("[data-cancel-appointment]");
+ const deleteAppt=event.target.closest("[data-delete-appointment]");
+  if(deleteAppt){const a=appointments.find(x=>x.id===deleteAppt.dataset.deleteAppointment);if(!a||!canEditRecord(a.created_by,a.subject_profile_id)||!confirm("ยืนยันลบนัดหมายนี้ถาวรหรือไม่?"))return;const {error}=await supabase.from("appointments").delete().eq("id",a.id).eq("household_id",householdId);if(error){alert("ลบนัดไม่สำเร็จ: "+error.message);return;}await loadAppointments();renderHome();return;}
+  const cancelAppt=event.target.closest("[data-cancel-appointment]");
  if(cancelAppt){const a=appointments.find(x=>x.id===cancelAppt.dataset.cancelAppointment);if(!a||!confirm("ยืนยันยกเลิกนัดนี้? ประวัติจะยังคงอยู่"))return;
   const {error}=await supabase.from("appointments").update({status:"cancelled"}).eq("id",a.id).eq("household_id",householdId);
   if(error){alert("ยกเลิกนัดไม่สำเร็จ: "+error.message);return;}await loadAppointments();renderHome();
