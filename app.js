@@ -208,7 +208,7 @@ async function refreshAll(){await loadMembers(); await Promise.all([loadTasks(),
 
 async function loadMembers(){
   const [profilesResult,usersResult,permissionsResult]=await Promise.all([
-    supabase.from("family_profiles").select("id,display_name,avatar_key,auth_user_id,created_at").eq("household_id",householdId).order("created_at",{ascending:true}),
+    supabase.from("family_profiles").select("id,display_name,avatar_key,theme_color,auth_user_id,created_at").eq("household_id",householdId).order("created_at",{ascending:true}),
     supabase.from("household_members").select("user_id,role").eq("household_id",householdId).order("joined_at",{ascending:true}),
     supabase.from("family_profile_permissions").select("profile_id,member_user_id,can_view,can_manage").eq("household_id",householdId)
   ]);
@@ -243,12 +243,40 @@ async function loadMembers(){
     if(error){msg("profile-message",error.message);return;}
     msg("profile-message","เปลี่ยนชื่อแล้ว",true);await loadMembers();
   }));
+  document.querySelectorAll("[data-profile-style]").forEach(form=>form.addEventListener("submit",async e=>{
+    e.preventDefault();const profileId=form.dataset.profileStyle;
+    const avatar_key=form.elements.avatar_key.value,theme_color=form.elements.theme_color.value;
+    if(!Object.hasOwn(profileAvatars,avatar_key)||!profileThemes.some(t=>t.value===theme_color)){msg("profile-message","เลือกไอคอนหรือสีที่กำหนดไว้เท่านั้น");return;}
+    const button=form.querySelector('button[type="submit"]');button.disabled=true;
+    try{const {error}=await supabase.from("family_profiles").update({avatar_key,theme_color}).eq("id",profileId);if(error)throw error;msg("profile-message","บันทึกไอคอนและสีแล้ว",true);await loadMembers();}
+    catch(err){msg("profile-message",err.message||"บันทึกไม่สำเร็จ");}
+    finally{button.disabled=false;}
+  }));
   document.querySelectorAll("[data-create-invite]").forEach(button=>button.addEventListener("click",()=>createProfileInvite(button.dataset.createInvite,button)));
   document.querySelectorAll("[data-copy-profile-invite]").forEach(button=>button.addEventListener("click",async()=>{
     const input=$("profile-invite-url-"+button.dataset.copyProfileInvite);
     try{await navigator.clipboard.writeText(input.value);msg("profile-message","คัดลอกลิงก์แล้ว",true);}
     catch{input.focus();input.select();msg("profile-message","เลือกคัดลอกลิงก์ได้เลย");}
   }));
+}
+const profileThemes=[
+  {value:"#F6DCE5",name:"ชมพูพาสเทล"},
+  {value:"#F8E1C8",name:"พีชอ่อน"},
+  {value:"#F7E9A8",name:"เหลืองวานิลลา"},
+  {value:"#DDECCF",name:"เขียวมิ้นต์"},
+  {value:"#CDEBE2",name:"เขียวทะเล"},
+  {value:"#D8EAF7",name:"ฟ้าอ่อน"},
+  {value:"#D8DDF6",name:"ลาเวนเดอร์"},
+  {value:"#E8D8F2",name:"ม่วงไลแลค"},
+  {value:"#F4D8D9",name:"โรส"},
+  {value:"#E6E0D5",name:"ครีมทราย"}
+];
+const profileAvatars={heart:"♡",flower:"🌷",sun:"☀️",star:"⭐",cat:"🐱",dog:"🐶",person:"☺️",moon:"🌙",leaf:"🍃",home:"🏡",paw:"🐾",cloud:"☁️"};
+function profileThemeOptions(selected){
+ return profileThemes.map(t=>'<option value="'+t.value+'" '+((selected||"#F6DCE5")===t.value?"selected":"")+'>'+t.name+'</option>').join("");
+}
+function profileAvatarOptions(selected){
+ return Object.entries(profileAvatars).map(([key,glyph])=>'<option value="'+key+'" '+((selected||"heart")===key?"selected":"")+'>'+glyph+' '+({heart:"หัวใจ",flower:"ดอกไม้",sun:"พระอาทิตย์",star:"ดาว",cat:"แมว",dog:"สุนัข",person:"คน",moon:"พระจันทร์",leaf:"ใบไม้",home:"บ้าน",paw:"รอยเท้า",cloud:"เมฆ"}[key])+'</option>').join("");
 }
 function profilePermissionHtml(profile){
   const perms=profilePermissions.filter(p=>p.profile_id===profile.id);
@@ -258,8 +286,10 @@ function profilePermissionHtml(profile){
     return '<div class="permission-row"><strong>'+esc(u.display_name)+'</strong><label><input type="checkbox" data-view-user="'+u.user_id+'" '+(p?.can_view?'checked':'')+'> ดูข้อมูล</label><label><input type="checkbox" data-manage-user="'+u.user_id+'" '+(p?.can_manage?'checked':'')+'> จัดการ</label></div>';
   }).join("")+'</div><button type="button" class="mini-button" data-save-permissions="'+profile.id+'">บันทึกสิทธิ์</button></details>':'<small class="muted">สิทธิ์เข้าถึงตามที่ได้รับ</small>';
   const rename=profile.canManage?'<form class="profile-rename" data-rename-profile="'+profile.id+'"><input data-rename-value maxlength="80" value="'+esc(profile.display_name)+'" aria-label="ชื่อสมาชิก"><button type="submit" class="mini-button">เปลี่ยนชื่อ</button></form>':'';
+  const styleEditor=profile.canManage?'<form class="profile-style-form" data-profile-style="'+profile.id+'"><label>ไอคอนประจำตัว<select name="avatar_key">'+profileAvatarOptions(profile.avatar_key)+'</select></label><label>สีประจำตัว<select name="theme_color">'+profileThemeOptions(profile.theme_color)+'</select></label><button type="submit" class="mini-button">บันทึกไอคอนและสี</button></form>':'';
   const invite=profile.canManage&&!profile.auth_user_id?'<div class="profile-invite"><button type="button" class="mini-button" data-create-invite="'+profile.id+'">สร้างลิงก์ให้สมาชิกเข้าใช้</button><div id="profile-invite-'+profile.id+'" class="hidden"><input id="profile-invite-url-'+profile.id+'" readonly aria-label="ลิงก์เชื่อมบัญชี"><button type="button" class="mini-button" data-copy-profile-invite="'+profile.id+'">คัดลอกลิงก์</button></div></div>':'';
-  return '<article class="profile-card" data-profile-permissions="'+profile.id+'"><div class="member-row"><span class="member-avatar">☺</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+invite+controls+'</article>';
+  const avatar=profileAvatars[profile.avatar_key]||"☺",theme=profileThemes.some(t=>t.value===profile.theme_color)?profile.theme_color:"#F6DCE5";
+  return '<article class="profile-card" data-profile-permissions="'+profile.id+'" style="--profile-theme:'+theme+'"><div class="member-row"><span class="member-avatar">'+avatar+'</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+styleEditor+invite+controls+'</article>';
 }
 function populateProfileSelects(){
   const editable=members.filter(p=>p.canManage);
@@ -312,8 +342,10 @@ $("profile-form").addEventListener("submit",async(e)=>{
   if(!name){msg("profile-message","ใส่ชื่อก่อนนะ");return;}
   const button=e.submitter||$("profile-form").querySelector("button[type=submit]");button.disabled=true;
   try{
-    const {error}=await supabase.rpc("create_family_profile",{p_household_id:householdId,p_display_name:name,p_avatar_key:$("profile-avatar").value});
+    const {data:profileId,error}=await supabase.rpc("create_family_profile",{p_household_id:householdId,p_display_name:name,p_avatar_key:$("profile-avatar").value});
     if(error)throw error;
+    const {error:styleError}=await supabase.from("family_profiles").update({theme_color:$("profile-theme-color").value}).eq("id",profileId);
+    if(styleError)throw styleError;
     e.target.reset();msg("profile-message","สร้างประวัติสมาชิกแล้ว",true);await loadMembers();
   }catch(err){msg("profile-message",err.message||"สร้างประวัติไม่สำเร็จ");}
   finally{button.disabled=false;}
@@ -494,22 +526,22 @@ async function loadHouseholdChores(){
 }
 function householdChoreHtml(chore){
   const assignee=members.find(p=>p.id===chore.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย";
-  const status=chore.status==="done"?"เสร็จแล้ว":chore.status==="in_progress"?"กำลังทำ":"รอทำ";
+  const status=({pending:"รอทำ",in_progress:"กำลังทำ",done:"ทำเสร็จแล้ว",not_done:"ไม่ทำ"})[chore.status]||"รอทำ";
   const actions=chore.status==="pending"
-    ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="in_progress">เริ่มทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">เสร็จแล้ว</button>'
+    ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="in_progress">เริ่มทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">ทำเสร็จแล้ว</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="not_done">ไม่ทำ</button>'
     :chore.status==="in_progress"
-      ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">เสร็จแล้ว</button>'
+      ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">กลับไปรอทำ</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">ทำเสร็จแล้ว</button><button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="not_done">ไม่ทำ</button>'
       :'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">เปิดงานอีกครั้ง</button>';
   return '<div class="list-item chore-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(chore.title)+'</strong><span class="chore-status '+chore.status+'">'+status+'</span></div><small>มอบหมายให้ '+esc(assignee)+' · '+(chore.due_at?dateTime(chore.due_at):"ไม่กำหนดเวลา")+(chore.details?"<br>"+esc(chore.details):"")+'</small></div><div class="chore-actions">'+actions+'<button type="button" class="mini-button" data-edit-chore="'+chore.id+'">แก้ไข</button>'+(chore.status==="pending"?'<button type="button" class="mini-button" data-delete-chore="'+chore.id+'">ลบ</button>':'')+'</div></div>';
 }
 function renderHouseholdChores(){
-  const open=householdChores.filter(c=>c.status!=="done");
+  const open=householdChores.filter(c=>c.status==="pending"||c.status==="in_progress");
   const selectedDate=$("chore-history-date")?.value||localDate();
-  const done=householdChores.filter(c=>c.status==="done"&&localDate(new Date(c.completed_at||c.updated_at||c.created_at))===selectedDate);
+  const closed=householdChores.filter(c=>(c.status==="done"||c.status==="not_done")&&localDate(new Date(c.completed_at||c.updated_at||c.created_at))===selectedDate);
   $("chore-open-total").textContent=open.length+" รายการ";
-  $("household-chore-list").innerHTML=open.length?open.map(householdChoreHtml).join(""):'<p class="empty">ไม่มีงานบ้านค้างแล้ว ♡</p>';
-  $("chore-done-total").textContent=done.length+" รายการ";
-  $("household-chore-done").innerHTML=done.length?done.map(householdChoreHtml).join(""):'<p class="empty">วันนี้ยังไม่มีรายการที่เสร็จแล้ว</p>';
+  $("household-chore-list").innerHTML=open.length?open.map(householdChoreHtml).join(""):'<p class="empty">ไม่มีรายการที่รอทำหรือกำลังทำ</p>';
+  $("chore-done-total").textContent=closed.length+" รายการ";
+  $("household-chore-done").innerHTML=closed.length?closed.map(householdChoreHtml).join(""):'<p class="empty">ยังไม่มีรายการที่ปิดในวันที่เลือก</p>';
 }
 $("chore-history-date").value=localDate();
 $("chore-history-date").addEventListener("change",renderHouseholdChores);
@@ -563,7 +595,7 @@ document.addEventListener("click",async(event)=>{
   button.disabled=true;
   try{
     const {data,error}=await supabase.from("household_chores")
-      .update({status:next,updated_by:user.id,completed_at:next==="done"?new Date().toISOString():null})
+      .update({status:next,updated_by:user.id,completed_at:(next==="done"||next==="not_done")?new Date().toISOString():null})
       .eq("id",id).eq("household_id",householdId)
       .select("id").maybeSingle();
     if(error)throw error;
