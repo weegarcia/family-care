@@ -894,5 +894,5 @@ supabase.auth.getSession().then(({data})=>{
 });
 
 // Refresh date-scoped tasks when the local day changes, including when the app stays open overnight.
-setInterval(()=>{if(user&&householdId&&localDate()!==lastTaskDate){loadTasks().then(renderToday);}},30000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&householdId&&localDate()!==lastTaskDate){loadTasks().then(renderToday);}});
+setInterval(()=>{if(user&&householdId&&localDate()!==lastTaskDate){if(selectedTaskDate===lastTaskDate)selectedTaskDate=localDate();loadTasks(selectedTaskDate).then(renderToday);}},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&householdId&&localDate()!==lastTaskDate){if(selectedTaskDate===lastTaskDate)selectedTaskDate=localDate();loadTasks(selectedTaskDate).then(renderToday);}});
