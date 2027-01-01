@@ -768,6 +768,7 @@ function localDateTimeValue(date=new Date()){
 }
 function medicationCardHtml(m){
   const owner=members.find(p=>p.id===m.subject_profile_id)?.display_name||"ไม่ทราบเจ้าของยา";
+  const canEdit=canEditRecord(m.created_by,m.subject_profile_id);
   const schedule=Array.isArray(m.schedule)?m.schedule:[];
   const dayNames=["จ.","อ.","พ.","พฤ.","ศ.","ส.","อา."];
   const scheduleHtml=schedule.length?schedule.map(s=>'<span class="med-schedule-chip">'+(s.days?.length===7?"ทุกวัน":(s.days||[]).map(d=>dayNames[d]).join(","))+' · '+esc(s.time)+' · '+esc(s.amount)+' '+esc(s.unit)+'</span>').join(""):'<span class="muted">ยังไม่ได้กำหนดตารางเวลา</span>';
@@ -783,7 +784,7 @@ function medicationCardHtml(m){
   return '<article class="medicine-card">'+(m.packageImageUrl?'<img class="medicine-package-image" src="'+esc(m.packageImageUrl)+'" alt="ภาพบรรจุภัณฑ์ยา">':"")+'<div class="medicine-card-head"><div><span class="med-owner">ของ '+esc(owner)+'</span><h3>'+esc(m.thai_name||m.english_name||m.generic_name||"ยังไม่ระบุชื่อยา")+'</h3><p>'+esc(m.english_name||"")+(m.generic_name?" · "+esc(m.generic_name):"")+'</p><small>'+esc(m.strength_and_form||"")+' · '+(m.verification_status==="verified"?"ตรวจสอบแล้ว":m.verification_status==="needs_review"?"ต้องตรวจทาน":"รอตรวจสอบ")+'</small></div><span class="med-stock-status '+(low?"low":"")+'">'+(m.stock_quantity===null||m.stock_quantity===undefined?"ยังไม่นับ":Number(m.stock_quantity)===0?"หมดแล้ว":low?"ใกล้หมด":"คงเหลือ")+'</span></div>'+
   '<div class="med-schedule">'+scheduleHtml+'</div><div class="med-stock"><div><small>จำนวนคงเหลือ</small><strong>'+stockText+'</strong></div><div><small>คาดว่าใช้ได้</small><strong>'+(daysLeft===null?"ยังคำนวณไม่ได้":daysLeft+" วัน · ถึงประมาณ "+runOutDate)+'</strong></div></div>'+
   (m.expiry_date?'<small class="med-expiry">หมดอายุ '+new Date(m.expiry_date+"T12:00:00").toLocaleDateString("th-TH")+'</small>':"")+
-  '<p class="med-directions">'+esc(m.directions||"ยังไม่มีวิธีใช้ที่ยืนยัน")+'</p><small class="med-expiry">แหล่งที่มา: '+esc(({prescription:"ใบสั่งแพทย์",pharmacist:"เภสัชกร",other:"อื่น ๆ",unknown:"ยังไม่ทราบ"})[m.source_type]||"ไม่ระบุ")+(m.source_note?" · "+esc(m.source_note):"")+'</small>'+(m.special_warnings?'<p class="med-warning">คำเตือน: '+esc(m.special_warnings)+'</p>':"")+  '<div class="med-record-actions">'+(m.status==="stopped"?'<span class="med-expiry">หยุดติดตามแล้ว</span>':'<button type="button" class="mini-button" data-stop-medication="'+m.id+'">หยุดใช้ / ไม่กินยานี้แล้ว</button>')+'<button type="button" class="mini-button" data-delete-medication="'+m.id+'">ลบทะเบียนยา</button></div>'+
+  '<p class="med-directions">'+esc(m.directions||"ยังไม่มีวิธีใช้ที่ยืนยัน")+'</p><small class="med-expiry">แหล่งที่มา: '+esc(({prescription:"ใบสั่งแพทย์",pharmacist:"เภสัชกร",other:"อื่น ๆ",unknown:"ยังไม่ทราบ"})[m.source_type]||"ไม่ระบุ")+(m.source_note?" · "+esc(m.source_note):"")+'</small>'+(m.special_warnings?'<p class="med-warning">คำเตือน: '+esc(m.special_warnings)+'</p>':"")+  '<div class="med-record-actions">'+(canEdit?'<button type="button" class="mini-button" data-edit-medication="'+m.id+'">แก้ไขข้อมูล</button>':"")+(m.status==="stopped"?'<span class="med-expiry">หยุดติดตามแล้ว</span>':(canEdit?'<button type="button" class="mini-button" data-stop-medication="'+m.id+'">หยุดใช้ / ไม่กินยานี้แล้ว</button>':""))+(canEdit?'<button type="button" class="mini-button" data-delete-medication="'+m.id+'">ลบทะเบียนยา</button>':"")+'</div>'+
   '<details class="med-actions"><summary class="fold-summary">บันทึกการกินยา / ปรับจำนวนคงเหลือ</summary><form class="med-log-form" data-med-log="'+m.id+'"><h4>บันทึกการกินจริง</h4><label>วันที่และเวลาที่เกิดขึ้น<input type="datetime-local" name="event_at" value="'+localDateTimeValue()+'" required></label><label>สถานะ<select name="status"><option value="taken">กินแล้ว</option><option value="not_taken">ไม่ได้กิน</option><option value="postponed">เลื่อนเวลา</option><option value="uncertain">ไม่แน่ใจว่ากินหรือยัง</option></select></label><div class="med-log-dose"><label>จำนวนที่กิน<input name="dose_amount" type="number" min="0.001" step="0.001" value="" placeholder="ระบุที่กินจริง"></label><label>หน่วย<input name="dose_unit" value="'+esc(m.stock_unit||schedule[0]?.unit||"")+'"></label></div><label>บันทึกเพิ่มเติม<input name="note" maxlength="500" placeholder="เช่น กินหลังอาหาร"></label><button type="submit" class="mini-button">บันทึกประวัติ</button></form><form class="med-stock-form" data-stock-adjust="'+m.id+'"><h4>ปรับจำนวนยาที่ตรวจนับได้</h4><label>จำนวนคงเหลือ<input name="stock_quantity" type="number" min="0" step="0.001" value="'+(m.stock_quantity??"")+'" required></label><label>หน่วยนับ<input name="stock_unit" value="'+esc(m.stock_unit||schedule[0]?.unit||"")+'" '+(m.stock_unit?'readonly':'')+' required></label><button type="submit" class="mini-button">บันทึกจำนวน</button></form></details>'+
   '<details class="med-history"><summary class="fold-summary">ประวัติการกินยา · '+logs.length+' รายการล่าสุด</summary>'+logHtml+'</details></article>';
 }
@@ -825,6 +826,20 @@ $("medicine-form").addEventListener("submit",async(e)=>{
   e.target.reset();closeCreateForm("medicine-form");msg("medicine-message","บันทึกทะเบียนยาแล้ว",true);msg("app-notice","บันทึกทะเบียนยาแล้ว",true);await loadMedicines();
 });
 document.addEventListener("click",async event=>{
+    const editMedButton=event.target.closest("[data-edit-medication]");
+  if(editMedButton){const med=medications.find(m=>m.id===editMedButton.dataset.editMedication);if(!med||!canEditRecord(med.created_by,med.subject_profile_id))return;
+   const thai=prompt("ชื่อยา (ภาษาไทย)",med.thai_name||"");if(thai===null)return;
+   const english=prompt("ชื่อยา (English)",med.english_name||"");if(english===null)return;
+   const generic=prompt("Generic name",med.generic_name||"");if(generic===null)return;
+   const strength=prompt("ความแรงและรูปแบบยา (ตามฉลาก)",med.strength_and_form||"");if(strength===null)return;
+   const directions=prompt("วิธีใช้ที่ยืนยันแล้ว (ตามฉลาก/ใบสั่งยา)",med.directions||"");if(directions===null)return;
+   const warnings=prompt("คำเตือนพิเศษ",med.special_warnings||"");if(warnings===null)return;
+   const expiry=prompt("วันหมดอายุ YYYY-MM-DD (เว้นว่างได้)",med.expiry_date||"");if(expiry===null)return;
+   const sourceNote=prompt("รายละเอียดแหล่งที่มา",med.source_note||"");if(sourceNote===null)return;
+   if(!thai.trim()&&!english.trim()&&!generic.trim())return alert("กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");
+   const {error}=await supabase.from("medications").update({thai_name:thai.trim()||null,english_name:english.trim()||null,generic_name:generic.trim()||null,strength_and_form:strength.trim()||null,directions:directions.trim()||null,special_warnings:warnings.trim()||null,expiry_date:expiry.trim()||null,source_note:sourceNote.trim()||null,updated_by:user.id}).eq("id",med.id).eq("household_id",householdId);
+   if(error){alert("แก้ไขทะเบียนยาไม่สำเร็จ: "+error.message);return;}await loadMedicines();return;
+  }
   const stopButton=event.target.closest("[data-stop-medication]");
   if(stopButton){
     const med=medications.find(m=>m.id===stopButton.dataset.stopMedication);if(!med)return;
