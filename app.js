@@ -839,18 +839,15 @@ $("medicine-form").addEventListener("submit",async(e)=>{
 });
 document.addEventListener("click",async event=>{
     const editMedButton=event.target.closest("[data-edit-medication]");
-  if(editMedButton){const med=medications.find(m=>m.id===editMedButton.dataset.editMedication);if(!med||!canEditRecord(med.created_by,med.subject_profile_id))return;
-   const thai=prompt("ชื่อยา (ภาษาไทย)",med.thai_name||"");if(thai===null)return;
-   const english=prompt("ชื่อยา (English)",med.english_name||"");if(english===null)return;
-   const generic=prompt("Generic name",med.generic_name||"");if(generic===null)return;
-   const strength=prompt("ความแรงและรูปแบบยา (ตามฉลาก)",med.strength_and_form||"");if(strength===null)return;
-   const directions=prompt("วิธีใช้ที่ยืนยันแล้ว (ตามฉลาก/ใบสั่งยา)",med.directions||"");if(directions===null)return;
-   const warnings=prompt("คำเตือนพิเศษ",med.special_warnings||"");if(warnings===null)return;
-   const expiry=prompt("วันหมดอายุ YYYY-MM-DD (เว้นว่างได้)",med.expiry_date||"");if(expiry===null)return;
-   const sourceNote=prompt("รายละเอียดแหล่งที่มา",med.source_note||"");if(sourceNote===null)return;
-   if(!thai.trim()&&!english.trim()&&!generic.trim())return alert("กรุณาระบุชื่อยาอย่างน้อยหนึ่งช่อง");
-   const {error}=await supabase.from("medications").update({thai_name:thai.trim()||null,english_name:english.trim()||null,generic_name:generic.trim()||null,strength_and_form:strength.trim()||null,directions:directions.trim()||null,special_warnings:warnings.trim()||null,expiry_date:expiry.trim()||null,source_note:sourceNote.trim()||null,updated_by:user.id}).eq("id",med.id).eq("household_id",householdId);
-   if(error){alert("แก้ไขทะเบียนยาไม่สำเร็จ: "+error.message);return;}await loadMedicines();return;
+  if(editMedButton){
+   const med=medications.find(m=>m.id===editMedButton.dataset.editMedication);if(!med||!canEditRecord(med.created_by,med.subject_profile_id))return;
+   editingMedicationId=med.id;const form=$("medicine-form");
+   $("med-profile").value=med.subject_profile_id;$("med-thai").value=med.thai_name||"";$("med-english").value=med.english_name||"";$("med-generic").value=med.generic_name||"";$("med-strength").value=med.strength_and_form||"";$("med-directions").value=med.directions||"";$("med-warnings").value=med.special_warnings||"";$("med-stock").value=med.stock_quantity??"";$("med-stock-unit").value=med.stock_unit||"";$("med-stock").disabled=true;$("med-stock-unit").disabled=true;$("med-low-stock").value=med.low_stock_threshold??"";$("med-expiry").value=med.expiry_date||"";$("med-source-note").value=med.source_note||"";$("med-source").value=med.source_type||"unknown";$("med-verified").value=med.verification_status||"pending";$("med-package-image").value="";
+   const rows=$("med-schedule-rows");rows.innerHTML="";
+   (Array.isArray(med.schedule)?med.schedule:[]).forEach(item=>{addMedicationScheduleRow();const row=rows.lastElementChild;const days=item.days||[];const mode=days.length===7?"daily":days.join(",")==="0,1,2,3,4"?"weekdays":days.join(",")==="5,6"?"weekends":"custom";row.querySelector(".med-days").value=mode;row.querySelector(".med-custom-days").classList.toggle("hidden",mode!=="custom");row.querySelectorAll(".med-custom-days input").forEach(input=>input.checked=days.includes(Number(input.value)));row.querySelector(".med-time").value=item.time||"";row.querySelector(".med-amount").value=item.amount??"";row.querySelector(".med-unit").value=item.unit||"";});
+   syncMedicationScheduleRows();form.querySelector("h3").textContent="แก้ไขทะเบียนยา";form.querySelector('button[type="submit"]').textContent="บันทึกการแก้ไข";
+   if(!$("med-edit-cancel")){const cancel=document.createElement("button");cancel.id="med-edit-cancel";cancel.type="button";cancel.className="mini-button full";cancel.textContent="ยกเลิกการแก้ไข";cancel.addEventListener("click",()=>{editingMedicationId=null;form.reset();$("med-stock").disabled=false;$("med-stock-unit").disabled=false;form.querySelector("h3").textContent="เพิ่มข้อมูลยา";form.querySelector('button[type="submit"]').textContent="บันทึกทะเบียนยา";cancel.remove();closeCreateForm("medicine-form");});form.querySelector('button[type="submit"]').before(cancel);}
+   show("medicine-form");form.scrollIntoView({behavior:"smooth",block:"start"});return;
   }
   const stopButton=event.target.closest("[data-stop-medication]");
   if(stopButton){
