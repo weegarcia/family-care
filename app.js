@@ -357,7 +357,7 @@ function renderHome(){
   updateTaskProgress();
   const upcomingTasks=tasks.filter(t=>t.todayLog?.status!=="done").slice(0,4);
   const upcomingAppointments=appointments.filter(a=>localDate(new Date(a.appointment_at))===dateValue&&a.status==="scheduled").slice(0,3);
-  const choresForDate=householdChores.filter(c=>c.status!=="done"&&c.due_at&&localDate(new Date(c.due_at))===dateValue).slice(0,4);
+  const choresForDate=householdChores.filter(c=>(c.status==="pending"||c.status==="in_progress")&&c.due_at&&localDate(new Date(c.due_at))===dateValue).slice(0,4);
   const taskRows=upcomingTasks.map(t=>{
     const owner=members.find(p=>p.id===t.subject_profile_id)?.display_name||"ไม่ระบุประวัติ";
     const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
@@ -371,7 +371,7 @@ function renderHome(){
     '<div class="home-highlight-group"><h4>รายการดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>รายการที่ยังรอคนช่วย</h4>'+
-      (choresForDate.map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+dateTime(c.due_at)+'</small></div><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีรายการที่กำหนดไว้ในวันนี้</p>')+'</div>';
+      (choresForDate.map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+dateTime(c.due_at)+'</small></div><span class="chore-status '+c.status+'">'+(c.status==="in_progress"?"กำลังทำ":"รอทำ")+'</span><button type="button" class="mini-button" data-open-tab="household-chores">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีรายการที่กำหนดไว้ในวันนี้</p>')+'</div>';
 }
 document.addEventListener("click",async event=>{
   const btn=event.target.closest("[data-open-tab]");if(!btn)return;
