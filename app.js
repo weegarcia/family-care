@@ -430,8 +430,25 @@ function taskHtml(t){
   const status=t.todayLog?.status==="done"?"ทำแล้ว":t.todayLog?.status==="postponed"?"เลื่อน":t.todayLog?.status==="uncertain"?"ไม่แน่ใจ":"ยังไม่บันทึก";
   const time=t.scheduled_time?String(t.scheduled_time).slice(0,5):"ไม่กำหนดเวลา";
   const subjectName=members.find(p=>p.id===t.subject_profile_id)?.display_name||(t.subject_profile_id?"ไม่ทราบชื่อ":"ประวัติเดิม");
-  return `<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>${esc(t.title)}</strong><span class="task-owner">ของ ${esc(subjectName)}</span></div><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div>${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}</div></div>`;
+  return `<div class="list-item task-list-item"><div class="task-main"><div class="task-title-line"><strong>${esc(t.title)}</strong><span class="task-owner">ของ ${esc(subjectName)}</span></div><small>${esc(categoryNames[t.category]||t.category)} · ${time} · ${status}${t.details?" · "+esc(t.details):""}</small></div><div class="chore-actions">${t.todayLog?.status==="done"?'<button class="mini-button" disabled>เสร็จแล้ว</button>':`<button class="mini-button" data-done="${t.id}">บันทึกว่าทำแล้ว</button>`}<button type="button" class="mini-button" data-edit-task="${t.id}">แก้ไข</button><button type="button" class="mini-button" data-archive-task="${t.id}">ลบ</button></div></div>`;
 }
+document.addEventListener("click",async event=>{
+ const editTask=event.target.closest("[data-edit-task]");
+ if(editTask){const task=tasks.find(t=>t.id===editTask.dataset.editTask);if(!task)return;
+  if(task.todayLog?.status==="done"){alert("รายการนี้ทำเสร็จแล้ว แก้ไขไม่ได้เพื่อรักษาประวัติ");return;}
+  const title=prompt("แก้ไขชื่อกิจวัตร",task.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่อรายการ");return;}
+  const date=prompt("เริ่มทำวันที่ (YYYY-MM-DD)",task.scheduled_date||selectedTaskDate);if(date===null)return;
+  const time=prompt("เวลา (HH:mm) เว้นว่างได้",task.scheduled_time||"");if(time===null)return;
+  const details=prompt("รายละเอียดเพิ่มเติม",task.details||"");if(details===null)return;
+  const {error}=await supabase.from("care_tasks").update({title:title.trim(),scheduled_date:date,scheduled_time:time.trim()||null,details:details.trim()||null,updated_by:user.id}).eq("id",task.id).eq("household_id",householdId).eq("is_active",true);
+  if(error){alert("แก้ไขกิจวัตรไม่สำเร็จ: "+error.message);return;}await loadTasks(selectedTaskDate);renderToday();return;
+ }
+ const archiveTask=event.target.closest("[data-archive-task]");
+ if(archiveTask){const task=tasks.find(t=>t.id===archiveTask.dataset.archiveTask);if(!task||!confirm("ยืนยันลบ/ปิดรายการนี้? ประวัติที่บันทึกไว้จะยังคงอยู่"))return;
+  const {error}=await supabase.from("care_tasks").update({is_active:false,updated_by:user.id}).eq("id",task.id).eq("household_id",householdId);
+  if(error){alert("ปิดรายการไม่สำเร็จ: "+error.message);return;}await loadTasks(selectedTaskDate);renderToday();
+ }
+});
 async function logTask(id,status){
   const {error}=await supabase.from("care_task_logs").insert({household_id:householdId,task_id:id,task_date:selectedTaskDate,status,completed_by:status==="done"?user.id:null,recorded_by:user.id});
   if(error){alert("บันทึกไม่สำเร็จ: "+error.message);return;} await loadTasks(); renderToday();
@@ -483,7 +500,7 @@ function householdChoreHtml(chore){
     :chore.status==="in_progress"
       ?'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="done">เสร็จแล้ว</button>'
       :'<button type="button" class="mini-button" data-chore-status="'+chore.id+'" data-next-status="pending">เปิดงานอีกครั้ง</button>';
-  return '<div class="list-item chore-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(chore.title)+'</strong><span class="chore-status '+chore.status+'">'+status+'</span></div><small>มอบหมายให้ '+esc(assignee)+' · '+(chore.due_at?dateTime(chore.due_at):"ไม่กำหนดเวลา")+(chore.details?"<br>"+esc(chore.details):"")+'</small></div><div class="chore-actions">'+actions+'</div></div>';
+  return '<div class="list-item chore-item"><div class="task-main"><div class="task-title-line"><strong>'+esc(chore.title)+'</strong><span class="chore-status '+chore.status+'">'+status+'</span></div><small>มอบหมายให้ '+esc(assignee)+' · '+(chore.due_at?dateTime(chore.due_at):"ไม่กำหนดเวลา")+(chore.details?"<br>"+esc(chore.details):"")+'</small></div><div class="chore-actions">'+actions+'<button type="button" class="mini-button" data-edit-chore="'+chore.id+'">แก้ไข</button>'+(chore.status==="pending"?'<button type="button" class="mini-button" data-delete-chore="'+chore.id+'">ลบ</button>':'')+'</div></div>';
 }
 function renderHouseholdChores(){
   const open=householdChores.filter(c=>c.status!=="done");
@@ -521,6 +538,21 @@ $("household-chore-form").addEventListener("submit",async(e)=>{
   finally{button.disabled=false;}
 });
 document.addEventListener("click",async(event)=>{
+  const edit=event.target.closest("[data-edit-chore]");
+  if(edit){const chore=householdChores.find(c=>c.id===edit.dataset.editChore);if(!chore)return;
+    const title=prompt("แก้ไขรายการ",chore.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่องาน");return;}
+    const details=prompt("รายละเอียด",chore.details||"");if(details===null)return;
+    const assigned=prompt("รหัสประวัติผู้รับมอบหมาย (เว้นว่าง = ไม่ระบุ)",chore.assigned_profile_id||"");if(assigned===null)return;
+    const due=prompt("กำหนดวันเวลา (YYYY-MM-DDTHH:mm) เว้นว่างได้",chore.due_at?String(chore.due_at).slice(0,16):"");if(due===null)return;
+    const {error}=await supabase.from("household_chores").update({title:title.trim(),details:details.trim()||null,assigned_profile_id:assigned.trim()||null,due_at:due.trim()?new Date(due).toISOString():null,updated_by:user.id}).eq("id",chore.id).eq("household_id",householdId);
+    if(error){alert("แก้ไขรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
+  }
+  const del=event.target.closest("[data-delete-chore]");
+  if(del){const chore=householdChores.find(c=>c.id===del.dataset.deleteChore);if(!chore||chore.status!=="pending")return;
+    if(!confirm("ยืนยันลบรายการนี้ถาวรหรือไม่?"))return;
+    const {error}=await supabase.from("household_chores").delete().eq("id",chore.id).eq("household_id",householdId).eq("status","pending");
+    if(error){alert("ลบรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
+  }
   const button=event.target.closest("[data-chore-status]");
   if(!button)return;
   const id=button.dataset.choreStatus,next=button.dataset.nextStatus;
