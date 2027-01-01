@@ -103,7 +103,33 @@ supabase.auth.onAuthStateChange((event,session)=>{
   else renderSignedOut();
 });
 
-function renderSignedOut(){hide("app-view");hide("setup-view");hide("password-reset-view");show("auth-view");hide("signout");hide("profile-open");if($("profile-dialog").open)$("profile-dialog").close();}
+function clearUserTheme(){document.documentElement.removeAttribute("data-user-theme");["--user-theme","--user-theme-page","--user-theme-highlight","--user-theme-panel","--user-theme-border","--user-theme-accent","--user-theme-accent-hover"].forEach(name=>document.documentElement.style.removeProperty(name));}
+function applyUserTheme(profile){
+  const palettes={
+    "#F6DCE5":{page:"#fbf1f4",highlight:"#fff8fa",panel:"#fffafb",border:"#ead2dc",accent:"#8C5266",hover:"#744052"},
+    "#F8E1C8":{page:"#fbf3e9",highlight:"#fffaf3",panel:"#fffaf5",border:"#ead8c2",accent:"#8D5A36",hover:"#754627"},
+    "#F7E9A8":{page:"#faf6e7",highlight:"#fffdf3",panel:"#fffdf6",border:"#e9dfb8",accent:"#76601F",hover:"#5f4b17"},
+    "#DDECCF":{page:"#f2f7ed",highlight:"#fbfff7",panel:"#fbfdf8",border:"#d5e3c9",accent:"#486B3F",hover:"#365431"},
+    "#CDEBE2":{page:"#eef7f4",highlight:"#f8fffc",panel:"#f9fdfb",border:"#cde2da",accent:"#356D62",hover:"#28574f"},
+    "#D8EAF7":{page:"#eff6fb",highlight:"#f8fcff",panel:"#fbfdff",border:"#d0e0ed",accent:"#3F6481",hover:"#304f68"},
+    "#D8DDF6":{page:"#f1f2fb",highlight:"#fafaff",panel:"#fcfcff",border:"#d6d9ed",accent:"#565F91",hover:"#414a77"},
+    "#E8D8F2":{page:"#f6f0fa",highlight:"#fdf9ff",panel:"#fdfbff",border:"#e2d3ec",accent:"#705083",hover:"#593d6b"},
+    "#F4D8D9":{page:"#faf0f0",highlight:"#fff8f8",panel:"#fffafa",border:"#ead2d3",accent:"#8A4E52",hover:"#713c40"},
+    "#E6E0D5":{page:"#f5f2ec",highlight:"#fffdf8",panel:"#fffdf9",border:"#e1d9cc",accent:"#6B5B43",hover:"#554733"}
+  };
+  const color=profile?.theme_color;
+  const palette=palettes[color]||palettes["#E6E0D5"];
+  const root=document.documentElement;
+  root.dataset.userTheme=color||"default";
+  root.style.setProperty("--user-theme",color||"#E6E0D5");
+  root.style.setProperty("--user-theme-page",palette.page);
+  root.style.setProperty("--user-theme-highlight",palette.highlight);
+  root.style.setProperty("--user-theme-panel",palette.panel);
+  root.style.setProperty("--user-theme-border",palette.border);
+  root.style.setProperty("--user-theme-accent",palette.accent);
+  root.style.setProperty("--user-theme-accent-hover",palette.hover);
+}
+function renderSignedOut(){clearUserTheme();hide("app-view");hide("setup-view");hide("password-reset-view");show("auth-view");hide("signout");hide("profile-open");if($("profile-dialog").open)$("profile-dialog").close();}
 async function boot(){
   if(!user) return;
   if(user.is_anonymous){
@@ -222,6 +248,7 @@ async function loadMembers(){
   householdUsers=(usersResult.data||[]).map(u=>({user_id:u.user_id,display_name:members.find(p=>p.auth_user_id===u.user_id)?.display_name||"สมาชิก"}));
   profilePermissions=permissionsResult.data||[];
   members=members.map(p=>({...p,canView:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_view),canManage:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_manage)}));
+  applyUserTheme(members.find(p=>p.auth_user_id===user.id)||null);
   $("member-preview").innerHTML=members.length?members.map(p=>'<span class="member-chip">'+esc(p.display_name)+'</span>').join(""):'<span class="muted">ยังไม่มีสมาชิก</span>';
   $("profile-list").innerHTML=members.length?members.map(profilePermissionHtml).join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
   populateProfileSelects();
@@ -250,7 +277,7 @@ async function loadMembers(){
     const avatar_key=form.elements.avatar_key.value,theme_color=form.elements.theme_color.value;
     if(!Object.hasOwn(profileAvatars,avatar_key)||!profileThemes.some(t=>t.value===theme_color)){msg("profile-message","เลือกไอคอนหรือสีที่กำหนดไว้เท่านั้น");return;}
     const button=form.querySelector('button[type="submit"]');button.disabled=true;
-    try{const {error}=await supabase.from("family_profiles").update({avatar_key,theme_color}).eq("id",profileId);if(error)throw error;msg("profile-message","บันทึกไอคอนและสีแล้ว",true);await loadMembers();}
+    try{const {error}=form.dataset.profileStyleSelf==="true"?await supabase.rpc("update_own_family_profile_style",{p_avatar_key:avatar_key,p_theme_color:theme_color}):await supabase.from("family_profiles").update({avatar_key,theme_color}).eq("id",profileId);if(error)throw error;msg("profile-message","บันทึกไอคอนและสีแล้ว",true);await loadMembers();}
     catch(err){msg("profile-message",err.message||"บันทึกไม่สำเร็จ");}
     finally{button.disabled=false;}
   }));
@@ -288,7 +315,8 @@ function profilePermissionHtml(profile){
     return '<div class="permission-row"><strong>'+esc(u.display_name)+'</strong><label><input type="checkbox" data-view-user="'+u.user_id+'" '+(p?.can_view?'checked':'')+'> ดูข้อมูล</label><label><input type="checkbox" data-manage-user="'+u.user_id+'" '+(p?.can_manage?'checked':'')+'> จัดการ</label></div>';
   }).join("")+'</div><button type="button" class="mini-button" data-save-permissions="'+profile.id+'">บันทึกสิทธิ์</button></details>':'<small class="muted">สิทธิ์เข้าถึงตามที่ได้รับ</small>';
   const rename=profile.canManage?'<form class="profile-rename" data-rename-profile="'+profile.id+'"><input data-rename-value maxlength="80" value="'+esc(profile.display_name)+'" aria-label="ชื่อสมาชิก"><button type="submit" class="mini-button">เปลี่ยนชื่อ</button></form>':'';
-  const styleEditor=profile.canManage?'<form class="profile-style-form" data-profile-style="'+profile.id+'"><label>ไอคอนประจำตัว<select name="avatar_key">'+profileAvatarOptions(profile.avatar_key)+'</select></label><label>สีประจำตัว<select name="theme_color">'+profileThemeOptions(profile.theme_color)+'</select></label><button type="submit" class="mini-button">บันทึกไอคอนและสี</button></form>':'';
+  const canEditStyle=profile.canManage||profile.auth_user_id===user?.id;
+  const styleEditor=canEditStyle?'<form class="profile-style-form" data-profile-style="'+profile.id+'" data-profile-style-self="'+(profile.auth_user_id===user?.id?'true':'false')+'"><label>ไอคอนประจำตัว<select name="avatar_key">'+profileAvatarOptions(profile.avatar_key)+'</select></label><label>สีประจำตัว<select name="theme_color">'+profileThemeOptions(profile.theme_color)+'</select></label><button type="submit" class="mini-button">บันทึกไอคอนและสี</button></form>':'';
   const invite=profile.canManage&&!profile.auth_user_id?'<div class="profile-invite"><button type="button" class="mini-button" data-create-invite="'+profile.id+'">สร้างลิงก์ให้สมาชิกเข้าใช้</button><div id="profile-invite-'+profile.id+'" class="hidden"><input id="profile-invite-url-'+profile.id+'" readonly aria-label="ลิงก์เชื่อมบัญชี"><button type="button" class="mini-button" data-copy-profile-invite="'+profile.id+'">คัดลอกลิงก์</button></div></div>':'';
   const avatar=profileAvatars[profile.avatar_key]||"☺",theme=profileThemes.some(t=>t.value===profile.theme_color)?profile.theme_color:"#F6DCE5";
   return '<article class="profile-card" data-profile-permissions="'+profile.id+'" style="--profile-theme:'+theme+'"><div class="member-row"><span class="member-avatar">'+avatar+'</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+styleEditor+invite+controls+'</article>';
