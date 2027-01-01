@@ -68,15 +68,24 @@
       </nav>
       <p id="app-notice" class="message" aria-live="polite"></p>
 
-      <section id="tab-home" class="tab-panel">
-        <div class="section-heading"><div><p class="eyebrow">OUR FAMILY</p><h2>บ้านของเรา</h2></div><div class="heading-actions"><label class="home-date-picker">ดูวันที่ <input id="home-date" type="date"><span id="home-date-label" class="muted"></span></label><details class="quick-create"><summary class="add-button">+ สร้างข้อมูล</summary><div class="quick-create-menu"><button type="button" data-open-tab="family-messages" data-show-form="family-message-form">โพสต์อิท</button><button type="button" data-open-tab="today" data-show-form="task-form">กิจวัตร / ดูแล</button><button type="button" data-open-tab="household-chores" data-show-form="household-chore-form">ขอวานนิดนึงนะ</button><button type="button" data-open-tab="appointments" data-show-form="appointment-form">นัดหมาย</button><button type="button" data-open-tab="medicines" data-show-form="medicine-form">ทะเบียนยา</button></div></details></div></div>
-        <p class="home-welcome">พื้นที่กลางของบ้าน ไว้ดูเรื่องสำคัญและช่วยกันดูแลกันในแต่ละวัน ♡</p>
-        <div class="summary-grid">
-          <article class="summary-card member-summary"><span>สมาชิกในบ้าน</span><div id="member-preview" class="member-preview"><span class="muted">กำลังโหลด…</span></div></article>
-          
+      <section id="tab-home" class="tab-panel home-panel">
+        <div class="home-hero">
+          <div class="home-title"><p class="eyebrow">OUR FAMILY</p><h2>บ้านของเรา</h2></div>
+          <div class="home-toolbar">
+            <label class="home-date-picker"><span>ดูวันที่</span><input id="home-date" type="date"><small id="home-date-label" class="muted"></small></label>
+            <details class="quick-create"><summary class="add-button">+ สร้างข้อมูล</summary><div class="quick-create-menu"><button type="button" data-open-tab="family-messages" data-show-form="family-message-form">โพสต์อิท</button><button type="button" data-open-tab="today" data-show-form="task-form">กิจวัตร / ดูแล</button><button type="button" data-open-tab="household-chores" data-show-form="household-chore-form">ขอวานนิดนึงนะ</button><button type="button" data-open-tab="appointments" data-show-form="appointment-form">นัดหมาย</button><button type="button" data-open-tab="medicines" data-show-form="medicine-form">ทะเบียนยา</button></div></details>
+          </div>
         </div>
-        <div class="panel"><div class="section-heading"><div><p class="eyebrow">SELECTED DATE</p><h3>เรื่องที่ควรรู้ในวันที่เลือก</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้ารายการที่ต้องทำ</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></div>
-        
+        <p class="home-welcome">พื้นที่กลางของบ้าน ไว้ดูเรื่องสำคัญและช่วยกันดูแลกันในแต่ละวัน ♡</p>
+        <article class="summary-card member-summary home-member-card"><span>สมาชิกในบ้าน</span><div id="member-preview" class="member-preview"><span class="muted">กำลังโหลด…</span></div></article>
+        <section class="panel home-calendar-panel" aria-label="ปฏิทินแพลนครอบครัว">
+          <div class="home-calendar-heading"><div><p class="eyebrow">FAMILY PLANNER</p><h3>ปฏิทินของบ้าน</h3></div><div class="calendar-month-nav"><button id="home-calendar-prev" type="button" class="calendar-nav-button" aria-label="เดือนก่อนหน้า">‹</button><strong id="home-calendar-month"></strong><button id="home-calendar-next" type="button" class="calendar-nav-button" aria-label="เดือนถัดไป">›</button></div></div>
+          <div class="home-calendar-weekdays"><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span><span>อา</span></div>
+          <div id="home-calendar-days" class="home-calendar-days"></div>
+          <div class="calendar-legend"><span><i class="calendar-dot appointment"></i> นัดหมาย</span><span><i class="calendar-dot care"></i> ดูแล</span><span><i class="calendar-dot chore"></i> งานบ้าน</span><span><i class="calendar-dot note"></i> โพสต์อิท</span></div>
+          <div id="home-calendar-detail" class="home-calendar-detail"><p class="empty">เลือกวันที่เพื่อดูรายการ</p></div>
+        </section>
+        <section class="panel home-highlights-panel"><div class="home-highlights-heading"><div><p class="eyebrow">SELECTED DATE</p><h3>เรื่องที่ควรรู้ในวันที่เลือก</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้ารายการที่ต้องทำ</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></section>
       </section>
 
       <section id="tab-today" class="tab-panel hidden">
