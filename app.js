@@ -542,7 +542,7 @@ document.addEventListener("click",async(event)=>{
   if(edit){const chore=householdChores.find(c=>c.id===edit.dataset.editChore);if(!chore)return;
     const title=prompt("แก้ไขรายการ",chore.title);if(title===null)return;if(!title.trim()){alert("กรุณาระบุชื่องาน");return;}
     const details=prompt("รายละเอียด",chore.details||"");if(details===null)return;
-    const due=prompt("กำหนดวันเวลา (YYYY-MM-DDTHH:mm) เว้นว่างได้",chore.due_at?String(chore.due_at).slice(0,16):"");if(due===null)return;
+    const due=prompt("กำหนดวันเวลา (YYYY-MM-DDTHH:mm) เว้นว่างได้",chore.due_at?localDateTimeValue(new Date(chore.due_at)):"");if(due===null)return;
     const {error}=await supabase.from("household_chores").update({title:title.trim(),details:details.trim()||null,due_at:due.trim()?new Date(due).toISOString():null,updated_by:user.id}).eq("id",chore.id).eq("household_id",householdId);
     if(error){alert("แก้ไขรายการไม่สำเร็จ: "+error.message);return;}await loadHouseholdChores();return;
   }
@@ -715,7 +715,7 @@ document.addEventListener("click",async event=>{
  if(editAppt){const a=appointments.find(x=>x.id===editAppt.dataset.editAppointment);if(!a)return;
   const hospital=prompt("แก้ไขเรื่อง/ธุระ",a.hospital_name||"");if(hospital===null)return;
   const department=prompt("แก้ไขสถานที่",a.department||"");if(department===null)return;
-  const dateValue=prompt("วันและเวลา (YYYY-MM-DDTHH:mm)",String(a.appointment_at).slice(0,16));if(dateValue===null)return;
+  const dateValue=prompt("วันและเวลา (YYYY-MM-DDTHH:mm)",localDateTimeValue(new Date(a.appointment_at)));if(dateValue===null)return;
   const details=prompt("รายละเอียด",a.details||"");if(details===null)return;
   const {error}=await supabase.from("appointments").update({hospital_name:hospital.trim()||null,department:department.trim()||null,appointment_at:new Date(dateValue).toISOString(),details:details.trim()||null}).eq("id",a.id).eq("household_id",householdId).eq("status","scheduled");
   if(error){alert("แก้ไขนัดไม่สำเร็จ: "+error.message);return;}await loadAppointments();renderHome();return;
