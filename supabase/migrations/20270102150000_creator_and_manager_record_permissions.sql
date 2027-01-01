@@ -57,14 +57,18 @@ drop policy if exists "household members can delete chores" on public.household_
 create policy "creators and managers can delete chores" on public.household_chores for delete to authenticated
 using (private.is_household_member(household_id) and (created_by=(select auth.uid()) or (assigned_profile_id is not null and private.can_manage_family_profile(assigned_profile_id)) or private.can_manage_household_records(household_id)));
 
+drop policy if exists "authors and managers can update family messages" on public.family_messages;
 create policy "authors and managers can update family messages" on public.family_messages for update to authenticated
 using (private.is_household_member(household_id) and (sender_user_id=(select auth.uid()) or private.can_manage_household_records(household_id)))
 with check (private.is_household_member(household_id) and (sender_user_id=(select auth.uid()) or private.can_manage_household_records(household_id)));
+drop policy if exists "authors and managers can delete family messages" on public.family_messages;
 create policy "authors and managers can delete family messages" on public.family_messages for delete to authenticated
 using (private.is_household_member(household_id) and (sender_user_id=(select auth.uid()) or private.can_manage_household_records(household_id)));
+drop policy if exists "authors and managers can update family message replies" on public.family_message_replies;
 create policy "authors and managers can update family message replies" on public.family_message_replies for update to authenticated
 using (private.is_household_member(household_id) and (author_user_id=(select auth.uid()) or private.can_manage_household_records(household_id)))
 with check (private.is_household_member(household_id) and (author_user_id=(select auth.uid()) or private.can_manage_household_records(household_id)));
+drop policy if exists "authors and managers can delete family message replies" on public.family_message_replies;
 create policy "authors and managers can delete family message replies" on public.family_message_replies for delete to authenticated
 using (private.is_household_member(household_id) and (author_user_id=(select auth.uid()) or private.can_manage_household_records(household_id)));
 
