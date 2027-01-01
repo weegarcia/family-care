@@ -145,6 +145,7 @@ footer{text-align:center;color:#9a9085;font-size:11px;padding:28px 0 8px}
 .med-directions{font-size:12px;line-height:1.65;color:#594938;white-space:pre-wrap;margin:10px 0 4px}
 .med-warning{padding:9px 10px;border-radius:9px;background:#fff1e8;color:#9a4b2b;font-size:12px;line-height:1.5}
 .med-actions,.med-history{border-top:1px solid #eee5da;margin-top:12px;padding-top:10px}
+.med-record-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #eee5da}.med-record-actions .mini-button{min-height:38px}.med-record-actions .med-expiry{margin:0;align-self:center}
 .med-actions>summary,.med-history>summary{font-size:12px}
 .med-log-form,.med-stock-form{display:grid;gap:9px;margin:12px 0;padding:12px;background:#f8f4ee;border-radius:11px}
 .med-log-form h4,.med-stock-form h4{margin:0;color:#594938;font-size:13px}
