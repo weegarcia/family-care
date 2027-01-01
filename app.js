@@ -41,7 +41,7 @@ const dateTime = (v) => v ? new Date(v).toLocaleString("th-TH",{dateStyle:"mediu
 const esc = (s="") => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const categoryNames = {meal:"อาหาร",medication:"ยา",hygiene:"เช็ดตัว / สุขอนามัย",bathroom:"ช่วยเข้าห้องน้ำ",shopping:"ซื้อของ",cooking:"ทำอาหาร",hospital_call:"ติดต่อโรงพยาบาล",other:"อื่น ๆ"};
 const canManageProfileRecord = (profileId) => !!members.find(p=>p.id===profileId)?.canManage;
-const canManageHouseholdRecords = () => profilePermissions.some(p=>p.member_user_id===user?.id&&p.can_manage);
+const canManageHouseholdRecords = () => householdUsers.some(u=>u.user_id===user?.id&&u.role==="owner") || profilePermissions.some(p=>p.member_user_id===user?.id&&p.can_manage);
 const canEditRecord = (createdBy,profileId=null) => createdBy===user?.id || (profileId?canManageProfileRecord(profileId):canManageHouseholdRecords());
 
 $("profile-open").addEventListener("click",()=>{$("profile-dialog").showModal();});
@@ -248,7 +248,7 @@ async function loadMembers(){
     $("member-preview").innerHTML='<span class="muted">โหลดรายชื่อไม่สำเร็จ</span>';return;
   }
   members=profilesResult.data||[];
-  householdUsers=(usersResult.data||[]).map(u=>({user_id:u.user_id,display_name:members.find(p=>p.auth_user_id===u.user_id)?.display_name||"สมาชิก"}));
+  householdUsers=(usersResult.data||[]).map(u=>({user_id:u.user_id,role:u.role,display_name:members.find(p=>p.auth_user_id===u.user_id)?.display_name||"สมาชิก"}));
   profilePermissions=permissionsResult.data||[];
   members=members.map(p=>({...p,canView:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_view),canManage:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_manage)}));
   applyUserTheme(members.find(p=>p.auth_user_id===user.id)||null);
