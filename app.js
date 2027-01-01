@@ -874,10 +874,11 @@ document.addEventListener("submit",async event=>{
 function updateTaskProgress(){
   const total=tasks.length,done=tasks.filter(t=>t.todayLog?.status==="done").length,remaining=Math.max(0,total-done);
   const progress=done+" / "+total;
-  [["task-progress","task-progress-bar","task-progress-note"],["home-task-progress","home-task-progress-bar","home-task-progress-note"]].forEach(([valueId,barId,noteId])=>{
-    $(valueId).textContent=progress;
-    $(barId).style.width=(total?Math.round(done/total*100):0)+"%";
-    $(noteId).textContent="ทำแล้ว "+done+" · เหลือ "+remaining;
+  [["task-progress","task-progress-bar","task-progress-note"]].forEach(([valueId,barId,noteId])=>{
+    const value=$(valueId),bar=$(barId),note=$(noteId);if(!value||!bar||!note)return;
+    value.textContent=progress;
+    bar.style.width=(total?Math.round(done/total*100):0)+"%";
+    note.textContent="ทำแล้ว "+done+" · เหลือ "+remaining;
   });
 }
 function renderToday(){
