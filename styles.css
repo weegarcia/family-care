@@ -308,3 +308,10 @@ body{
 .family-chat-compose button{background:var(--user-theme-accent);color:#fff;border-color:var(--user-theme-accent)}
 .family-chat-compose button:hover{background:var(--user-theme-accent-hover)}
 :focus-visible{outline-color:var(--user-theme-accent)}
+
+
+/* Ownership controls for family records */
+.postit-manage,.chat-manage{display:flex;flex-wrap:wrap;gap:6px;padding:6px 9px 9px}
+.postit-manage{justify-content:flex-end}
+.chat-manage{justify-content:flex-start}
+.postit-manage .mini-button,.chat-manage .mini-button{font-size:12px;padding:6px 10px}
