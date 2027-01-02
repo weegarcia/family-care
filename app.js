@@ -555,7 +555,7 @@ function renderHome(){
     return '<div class="list-item"><div><strong>'+esc(a.hospital_name||"นัดหมาย")+'</strong><small>'+esc(owner)+' · '+dateTime(a.appointment_at)+'</small></div><button type="button" class="mini-button" data-open-tab="appointments" data-calendar-date="'+dateValue+'">ดูนัด</button></div>';
   }).join("");
   $("home-highlights").innerHTML=
-    '<div class="home-highlight-group"><h4>รายการดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
+    '<div class="home-highlight-group"><h4 class="home-care-pending-heading">รายการดูแลที่ยังต้องทำ</h4>'+(taskRows||'<p class="empty">วันนี้ไม่มีงานค้างแล้ว ♡</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>นัดที่กำลังจะถึง</h4>'+(appointmentRows||'<p class="empty">ยังไม่มีนัดที่กำลังจะถึง</p>')+'</div>'+
     '<div class="home-highlight-group"><h4>รายการที่ยังรอคนช่วย</h4>'+
       (choresForDate.map(c=>'<div class="list-item"><div><strong>'+esc(c.title)+'</strong><small>'+esc(members.find(p=>p.id===c.assigned_profile_id)?.display_name||"ยังไม่มอบหมาย")+' · '+dateTime(c.due_at)+'</small></div><span class="chore-status '+c.status+'">'+(c.status==="in_progress"?"กำลังทำ":"รอทำ")+'</span><button type="button" class="mini-button" data-open-tab="household-chores" data-calendar-date="'+dateValue+'">ดูงาน</button></div>').join("")||'<p class="empty">ไม่มีรายการที่กำหนดไว้ในวันนี้</p>')+'</div>';
