@@ -4,72 +4,165 @@ import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-async function loadPushConfig(){
-  const {data,error}=await admin.rpc("get_family_push_secrets");
-  if(error||!data?.public_key||!data?.private_key||!data?.subject||!data?.cron_secret) return null;
-  webpush.setVapidDetails(data.subject,data.public_key,data.private_key);
-  return {cronSecret:data.cron_secret};
-}
 
-const json = (body: unknown, status=200) => new Response(JSON.stringify(body), {
-  status, headers: { "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-cron-secret" }
+async function loadPushConfig() {
+  const { data, error } = await admin.rpc("get_family_push_secrets");
+  if (error || !data?.public_key || !data?.private_key || !data?.subject || !data?.cron_secret) return null;
+  webpush.setVapidDetails(data.subject, data.public_key, data.private_key);
+  return { cronSecret: data.cron_secret };
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-cron-secret" }
 });
-const sendToUser = async (userId: string, title: string, body: string, messageId: string, urlPath: string, notificationTag=`family-message-${messageId}`, renotify=false) => {
-  const {data:subs,error}=await admin.from("family_push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id",userId);
-  if(error) throw error;
-  let sent=0;
-  for(const sub of subs||[]){
-    try{
-      await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},JSON.stringify({
-        title,body,url:urlPath,tag:notificationTag,renotify
-      }));
+const bangkokHour = () => Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Bangkok", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+const nextBangkokMorning = () => {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const [y, m, d] = parts.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1, d, 0, 0, 0));
+  target.setUTCHours(0); // Bangkok 07:00 is UTC 00:00.
+  if (bangkokHour() >= 22) target.setUTCDate(target.getUTCDate() + 1);
+  return target.toISOString();
+};
+async function sendPayload(userId: string, payload: { title: string; body: string; url: string; tag: string; renotify?: boolean }) {
+  const { data: subs, error } = await admin.from("family_push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id", userId);
+  if (error) throw error;
+  let sent = 0;
+  for (const sub of subs || []) {
+    try {
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload));
       sent++;
-    }catch(err){
-      const status=(err as {statusCode?:number}).statusCode;
-      if(status===404||status===410) await admin.from("family_push_subscriptions").delete().eq("id",sub.id);
-      else console.error("Push delivery failed",status);
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) await admin.from("family_push_subscriptions").delete().eq("id", sub.id);
+      else console.error("Push delivery failed", status);
     }
   }
   return sent;
-};
-Deno.serve(async(req)=>{
-  if(req.method==="OPTIONS") return new Response("ok",{headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-cron-secret"}});
-  if(req.method!=="POST") return json({error:"Method not allowed"},405);
-  try{
-    const config=await loadPushConfig();
-    if(!config) return json({error:"Push secrets are not configured in Vault"},503);
-    const body=await req.json();
-    if(body.mode==="reminders"){
-      if(req.headers.get("x-cron-secret")!==config.cronSecret) return json({error:"Unauthorized"},401);
-      const now=new Date();
-      const bangkokHour=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Bangkok",hour:"2-digit",hourCycle:"h23"}).format(now));
-      if(bangkokHour<7||bangkokHour>=22) return json({ok:true,quietHours:true,sent:0});
-      const {data:due,error}=await admin.from("family_message_recipients")
-        .select("message_id,recipient_user_id,household_id,reminder_count,family_messages!inner(title,body,created_at)")
-        .eq("reminder_enabled",true).is("replied_at",null).lte("next_reminder_at",now.toISOString()).limit(100);
-      if(error) throw error;
-      let sent=0;
-      for(const r of due||[]){
-        const message=(r as any).family_messages;
-        const n=await sendToUser(r.recipient_user_id,"ยังมีโพสต์อิทที่รอคำตอบ 💌","เปิด Family Care เพื่ออ่านข้อความจากคนในบ้าน",r.message_id,"./#postit-"+r.message_id,`family-message-${r.message_id}-reminder-${r.reminder_count+1}`,true);
-        sent+=n;
-        const next=new Date(now.getTime()+2*60*60*1000);
-        await admin.from("family_message_recipients").update({reminder_count:r.reminder_count+1,next_reminder_at:next.toISOString()}).eq("message_id",r.message_id).eq("recipient_user_id",r.recipient_user_id).is("replied_at",null);
+}
+const sendToUser = (userId: string, title: string, body: string, messageId: string, urlPath: string, tag = `family-message-${messageId}`, renotify = false) =>
+  sendPayload(userId, { title, body, url: urlPath, tag, renotify });
+
+async function processQueuedPushes() {
+  if (bangkokHour() < 7 || bangkokHour() >= 22) return { checked: 0, sent: 0, quietHours: true };
+  const { data: rows, error } = await admin.from("family_push_queue").select("id,recipient_user_id,title,body,url,tag")
+    .is("sent_at", null).lte("available_at", new Date().toISOString()).order("available_at").limit(100);
+  if (error) throw error;
+  let sent = 0;
+  for (const row of rows || []) {
+    await sendPayload(row.recipient_user_id, { title: row.title, body: row.body, url: row.url, tag: row.tag });
+    await admin.from("family_push_queue").update({ sent_at: new Date().toISOString() }).eq("id", row.id).is("sent_at", null);
+    sent++;
+  }
+  return { checked: rows?.length || 0, sent, quietHours: false };
+}
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-cron-secret" } });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  try {
+    const config = await loadPushConfig();
+    if (!config) return json({ error: "Push secrets are not configured in Vault" }, 503);
+    const body = await req.json();
+
+    if (body.mode === "reminders") {
+      if (req.headers.get("x-cron-secret") !== config.cronSecret) return json({ error: "Unauthorized" }, 401);
+      const queued = await processQueuedPushes();
+      if (queued.quietHours) return json({ ok: true, quietHours: true, queued });
+      const now = new Date();
+      const { data: due, error } = await admin.from("family_message_recipients")
+        .select("message_id,recipient_user_id,household_id,reminder_count")
+        .eq("reminder_enabled", true).is("replied_at", null).lte("next_reminder_at", now.toISOString()).limit(100);
+      if (error) throw error;
+      let sent = 0;
+      for (const r of due || []) {
+        sent += await sendToUser(r.recipient_user_id, "ยังมีโพสต์อิทที่รอคำตอบ 💌", "เปิด Family Care เพื่ออ่านข้อความจากคนในบ้าน",
+          r.message_id, "./#postit-" + r.message_id, `family-message-${r.message_id}-reminder-${r.reminder_count + 1}`, true);
+        const next = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+        await admin.from("family_message_recipients").update({ reminder_count: r.reminder_count + 1, next_reminder_at: next.toISOString() })
+          .eq("message_id", r.message_id).eq("recipient_user_id", r.recipient_user_id).is("replied_at", null);
       }
-      return json({ok:true,checked:due?.length||0,sent});
+      return json({ ok: true, queued, remindersChecked: due?.length || 0, remindersSent: sent });
     }
-    const auth=req.headers.get("Authorization")||"";
-    const token=auth.replace(/^Bearer\s+/i,"");
-    if(!token) return json({error:"Missing login"},401);
-    const {data:userData,error:userError}=await admin.auth.getUser(token);
-    if(userError||!userData.user||userData.user.is_anonymous) return json({error:"Invalid login"},401);
-    if(body.mode!=="message"||typeof body.message_id!=="string") return json({error:"Invalid request"},400);
-    const {data:message,error:messageError}=await admin.from("family_messages").select("id,title,body,sender_user_id").eq("id",body.message_id).maybeSingle();
-    if(messageError||!message||message.sender_user_id!==userData.user.id) return json({error:"Message not found"},404);
-    const {data:recipients,error:recipientError}=await admin.from("family_message_recipients").select("recipient_user_id").eq("message_id",message.id);
-    if(recipientError) throw recipientError;
-    let sent=0;
-    for(const recipient of recipients||[]) sent+=await sendToUser(recipient.recipient_user_id,"มีโพสต์อิทถึงคุณ 💌","มีโพสต์อิทที่รอคำตอบ เปิด Family Care เพื่อดูรายละเอียด",message.id,"./#postit-"+message.id);
-    return json({ok:true,sent});
-  }catch(err){console.error(err);return json({error:"Push notification failed"},500);}
+
+    if (body.mode === "event") {
+      if (req.headers.get("x-cron-secret") !== config.cronSecret) return json({ error: "Unauthorized" }, 401);
+      const householdId = String(body.household_id || "");
+      const actorId = String(body.actor_user_id || "");
+      if (!householdId) return json({ error: "Missing household" }, 400);
+      const { data: members, error: membersError } = await admin.from("household_members").select("user_id,role").eq("household_id", householdId);
+      if (membersError) throw membersError;
+      let allowed = new Set((members || []).map(m => m.user_id));
+      const profileId = typeof body.profile_id === "string" ? body.profile_id : null;
+      let profileRows: any[] = [];
+      if (profileId) {
+        const { data, error } = await admin.from("family_profiles").select("id,display_name,auth_user_id").eq("household_id", householdId).eq("id", profileId);
+        if (error) throw error;
+        profileRows = data || [];
+        const { data: permissions, error: permissionError } = await admin.from("family_profile_permissions").select("member_user_id,can_view,can_manage").eq("household_id", householdId).eq("profile_id", profileId);
+        if (permissionError) throw permissionError;
+        const permitted = new Set((permissions || []).filter(p => p.can_view || p.can_manage).map(p => p.member_user_id));
+        const ownerIds = new Set((members || []).filter(m => m.role === "owner").map(m => m.user_id));
+        const profileUserIds = new Set(profileRows.map(p => p.auth_user_id).filter(Boolean));
+        allowed = new Set([...allowed].filter(id => permitted.has(id) || ownerIds.has(id) || profileUserIds.has(id)));
+      }
+      // Explicit @mentions are resolved against family profile display names, then
+      // intersected with the same household/profile access boundary.
+      const mentionText = String(body.mention_text || "").toLocaleLowerCase();
+      if (mentionText) {
+        const { data: profiles, error } = await admin.from("family_profiles").select("id,display_name,auth_user_id").eq("household_id", householdId);
+        if (error) throw error;
+        const mentionIds = (profiles || []).filter(p => p.auth_user_id && p.display_name && mentionText.includes("@" + p.display_name.toLocaleLowerCase())).map(p => p.auth_user_id);
+        for (const id of mentionIds) if ((members || []).some(m => m.user_id === id) && (!profileId || allowed.has(id))) allowed.add(id);
+      }
+      allowed.delete(actorId);
+      const quiet = bangkokHour() < 7 || bangkokHour() >= 22;
+      const availableAt = quiet ? nextBangkokMorning() : new Date().toISOString();
+      let queued = 0, sent = 0;
+      for (const recipientId of allowed) {
+        const payload = { title: "มีการอัปเดตใน Family Care", body: String(body.event_label || "มีข้อมูลที่คุณเข้าถึงได้ถูกอัปเดต"), url: "./", tag: String(body.event_key || crypto.randomUUID()) + ":" + recipientId };
+        if (quiet) {
+          const { error } = await admin.from("family_push_queue").insert({
+            household_id: householdId, recipient_user_id: recipientId, title: payload.title, body: payload.body,
+            url: payload.url, tag: payload.tag, available_at: availableAt
+          });
+          if (error) throw error;
+          queued++;
+        } else sent += await sendPayload(recipientId, payload);
+      }
+      return json({ ok: true, recipients: allowed.size, sent, queued, quietHours: quiet });
+    }
+
+    const auth = req.headers.get("Authorization") || "";
+    const token = auth.replace(/^Bearer\s+/i, "");
+    if (!token) return json({ error: "Missing login" }, 401);
+    const { data: userData, error: userError } = await admin.auth.getUser(token);
+    if (userError || !userData.user || userData.user.is_anonymous) return json({ error: "Invalid login" }, 401);
+    if (body.mode !== "message" || typeof body.message_id !== "string") return json({ error: "Invalid request" }, 400);
+    const { data: message, error: messageError } = await admin.from("family_messages").select("id,title,body,sender_user_id,household_id").eq("id", body.message_id).maybeSingle();
+    if (messageError || !message || message.sender_user_id !== userData.user.id) return json({ error: "Message not found" }, 404);
+    const { data: recipients, error: recipientError } = await admin.from("family_message_recipients").select("recipient_user_id").eq("message_id", message.id);
+    if (recipientError) throw recipientError;
+    const recipientIds = new Set((recipients || []).map(r => r.recipient_user_id));
+    const { data: profiles, error: profilesError } = await admin.from("family_profiles").select("display_name,auth_user_id").eq("household_id", message.household_id);
+    if (profilesError) throw profilesError;
+    const textToScan = (message.title + " " + message.body).toLocaleLowerCase();
+    for (const p of profiles || []) {
+      if (p.auth_user_id && p.display_name && textToScan.includes("@" + p.display_name.toLocaleLowerCase())) recipientIds.add(p.auth_user_id);
+    }
+    const quiet = bangkokHour() < 7 || bangkokHour() >= 22;
+    const availableAt = quiet ? nextBangkokMorning() : new Date().toISOString();
+    let sent = 0, queued = 0;
+    for (const recipientId of recipientIds) {
+      const payload = { title: "มีโพสต์อิทถึงคุณ 💌", body: "มีโพสต์อิทที่รอคำตอบ เปิด Family Care เพื่อดูรายละเอียด", url: "./#postit-" + message.id, tag: "family-message-" + message.id + ":" + recipientId };
+      if (quiet) {
+        const { error } = await admin.from("family_push_queue").insert({ household_id: message.household_id, recipient_user_id: recipientId, title: payload.title, body: payload.body, url: payload.url, tag: payload.tag, available_at: availableAt });
+        if (error) throw error;
+        queued++;
+      } else sent += await sendPayload(recipientId, payload);
+    }
+    return json({ ok: true, sent, queued, quietHours: quiet });
+  } catch (err) {
+    console.error(err);
+    return json({ error: "Push notification failed" }, 500);
+  }
 });
