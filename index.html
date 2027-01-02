@@ -61,6 +61,7 @@
         <button class="tab" data-tab="household-chores">ขอวานนิดนึงนะ</button>
         <button class="tab" data-tab="appointments">นัดหมาย</button>
         <button class="tab" data-tab="medicines">ทะเบียนยา</button>
+        <button class="tab" data-tab="household-inventory">คลังของใช้</button>
       </nav>
       <p id="app-notice" class="message" aria-live="polite"></p>
 
@@ -69,7 +70,7 @@
           <div class="welcome-row home-family-identity"><div><p class="eyebrow">พื้นที่ครอบครัว</p><h1 id="household-title">วันนี้ของเรา</h1></div><span id="user-email" class="user-chip"></span></div>
           <div class="home-toolbar">
             <label class="home-date-picker"><span>ดูวันที่</span><input id="home-date" type="date"><small id="home-date-label" class="muted"></small></label>
-            <details class="quick-create"><summary class="add-button">+ สร้างข้อมูล</summary><div class="quick-create-menu"><button type="button" data-open-tab="family-messages" data-show-form="family-message-form">โพสต์อิท</button><button type="button" data-open-tab="today" data-show-form="task-form">กิจวัตร / ดูแล</button><button type="button" data-open-tab="household-chores" data-show-form="household-chore-form">ขอวานนิดนึงนะ</button><button type="button" data-open-tab="appointments" data-show-form="appointment-form">นัดหมาย</button><button type="button" data-open-tab="medicines" data-show-form="medicine-form">ทะเบียนยา</button></div></details>
+            <details class="quick-create"><summary class="add-button">+ สร้างข้อมูล</summary><div class="quick-create-menu"><button type="button" data-open-tab="family-messages" data-show-form="family-message-form">โพสต์อิท</button><button type="button" data-open-tab="today" data-show-form="task-form">กิจวัตร / ดูแล</button><button type="button" data-open-tab="household-chores" data-show-form="household-chore-form">ขอวานนิดนึงนะ</button><button type="button" data-open-tab="appointments" data-show-form="appointment-form">นัดหมาย</button><button type="button" data-open-tab="medicines" data-show-form="medicine-form">ทะเบียนยา</button><button type="button" data-open-tab="household-inventory" data-show-form="inventory-form">คลังของใช้และเสบียง</button></div></details>
           </div>
         </div>
         <article class="summary-card member-summary home-member-card"><span>สมาชิกในบ้าน (สะกิดด่วน)</span><div id="member-preview" class="member-preview"><span class="muted">กำลังโหลด…</span></div></article>
@@ -183,7 +184,31 @@
         <div class="panel"><h3>รายการยาในบ้าน</h3><div id="medicine-list" class="medicine-list"><p class="empty">กำลังโหลดทะเบียนยา…</p></div></div>
       </section>
 
-      <section id="tab-appointments" class="tab-panel hidden">
+            <section id="tab-household-inventory" class="tab-panel hidden">
+        <div class="section-heading"><div><p class="eyebrow">HOUSEHOLD SUPPLIES</p><h2>คลังของใช้และเสบียง</h2></div><button type="button" class="add-button" data-toggle-form="inventory-form">+ เพิ่มรายการ</button></div>
+        <p class="field-hint inventory-intro">ติดตามของกิน ของใช้ และของประจำสมาชิก พร้อมคำนวณยอดที่คาดว่าเหลือและเวลาที่ควรซื้อเพิ่ม</p>
+        <form id="inventory-form" class="panel form-grid hidden"><h3 class="full">เพิ่มรายการของใช้</h3>
+          <label>ชื่อรายการ<input id="inventory-title" maxlength="160" placeholder="เช่น น้ำดื่ม, ข้าวสาร, ผ้าอ้อม" required></label>
+          <label>หมวดหมู่<input id="inventory-category" maxlength="60" placeholder="เช่น อาหาร, เครื่องดื่ม, ของใช้เด็ก" value="อาหาร"></label>
+          <label>ของใคร<select id="inventory-profile"><option value="">ของใช้ส่วนกลางทั้งบ้าน</option></select><small class="field-hint">เลือกสมาชิกเมื่อเป็นของใช้ประจำตัว</small></label>
+          <label>ยอดคงเหลือเริ่มต้น<input id="inventory-stock" type="number" min="0" step="0.001" value="0" required></label>
+          <label>หน่วยนับหลัก<input id="inventory-unit" maxlength="30" placeholder="เช่น ขวด, ชิ้น, กรัม, กก." required></label>
+          <label>หนึ่งแพ็ก / กล่อง มี<input id="inventory-pack-quantity" type="number" min="0.001" step="0.001" placeholder="เช่น 12"></label>
+          <label>หน่วยบรรจุ<input id="inventory-pack-unit" maxlength="30" placeholder="เช่น ขวด, ชิ้น (ต่อแพ็ก)"></label>
+          <label>ใช้เฉลี่ยต่อวัน<input id="inventory-daily-use" type="number" min="0" step="0.001" placeholder="ถ้ายังไม่ทราบเว้นว่างได้"></label>
+          <label>เริ่มเตือนใกล้หมดเมื่อเหลือ<input id="inventory-warning" type="number" min="0" step="0.001" placeholder="เช่น 6"></label>
+          <label>เตือนแดงเมื่อเหลือ<input id="inventory-critical" type="number" min="0" step="0.001" value="0"></label>
+          <label class="full">รายละเอียดเพิ่มเติม<textarea id="inventory-details" rows="2" maxlength="1000" placeholder="เช่น ขวดละ 600 ml หรือซื้อยี่ห้อเดิม"></textarea></label>
+          <div class="full inventory-form-actions"><button class="primary" type="submit">บันทึกรายการ</button><button class="mini-button hidden" id="inventory-cancel-edit" type="button">ยกเลิก</button></div><p id="inventory-message" class="message full" aria-live="polite"></p>
+        </form>
+        <div class="summary-grid inventory-summary-grid"><article class="summary-card"><span>รายการทั้งหมด</span><strong id="inventory-total">0</strong></article><article class="summary-card inventory-summary-low"><span>🟡 ใกล้หมด</span><strong id="inventory-low">0</strong></article><article class="summary-card inventory-summary-critical"><span>🔴 ต้องซื้อ</span><strong id="inventory-critical-count">0</strong></article></div>
+        <div class="panel inventory-overview-panel"><div class="section-heading inventory-overview-heading"><h3>ตารางภาพรวมของทั้งบ้าน</h3><span class="muted">ยอดคงเหลือโดยประมาณ</span></div>
+          <div id="inventory-status-filters" class="inventory-status-filters" aria-label="กรองสถานะคลัง"><button type="button" class="inventory-filter active" data-inventory-filter="all">ทั้งหมด</button><button type="button" class="inventory-filter" data-inventory-filter="critical">🔴 ต้องซื้อ</button><button type="button" class="inventory-filter" data-inventory-filter="low">🟡 ใกล้หมด</button><button type="button" class="inventory-filter" data-inventory-filter="ok">🟢 ปกติ</button></div>
+          <div class="inventory-table-wrap"><table class="inventory-table"><thead><tr><th>สถานะ / รายการ</th><th>ของใคร</th><th>คงเหลือ</th><th>ใช้ได้อีก</th></tr></thead><tbody id="inventory-table-body"><tr><td colspan="4" class="muted">กำลังโหลดคลัง…</td></tr></tbody></table></div><p id="inventory-table-empty" class="empty hidden">ไม่มีรายการในสถานะนี้</p>
+        </div>
+        <div class="panel inventory-cards-panel"><div class="section-heading"><h3>รายการของใช้</h3><span id="inventory-card-count" class="muted">0 รายการ</span></div><div id="inventory-cards" class="inventory-cards"><p class="empty">กำลังโหลดคลัง…</p></div></div>
+      </section>
+<section id="tab-appointments" class="tab-panel hidden">
         <div class="section-heading"><div><p class="eyebrow">APPOINTMENTS</p><h2>นัดหมาย</h2></div><button type="button" class="add-button" data-toggle-form="appointment-form">+ เพิ่มนัดหมาย</button></div>
         <form id="appointment-form" class="panel form-grid hidden">
           <h3 class="full">เพิ่มนัดหมาย</h3>
