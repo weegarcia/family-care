@@ -153,8 +153,11 @@ Deno.serve(async (req) => {
     }
 
     if (body.mode !== "message" || typeof body.message_id !== "string") return json({ error: "Invalid request" }, 400);
-    const { data: message, error: messageError } = await admin.from("family_messages").select("id,title,body,sender_user_id,household_id,kind").eq("id", body.message_id).maybeSingle();
+    const { data: message, error: messageError } = await admin.from("family_messages").select("id,title,body,sender_user_id,household_id,kind,first_reminder_at").eq("id", body.message_id).maybeSingle();
     if (messageError || !message || message.sender_user_id !== userData.user.id) return json({ error: "Message not found" }, 404);
+    if (message.first_reminder_at && new Date(message.first_reminder_at).getTime() > Date.now()) {
+      return json({ ok: true, sent: 0, scheduled: true, available_at: message.first_reminder_at });
+    }
     const { data: recipients, error: recipientError } = await admin.from("family_message_recipients").select("recipient_user_id").eq("message_id", message.id);
     if (recipientError) throw recipientError;
     const { data: householdMembers, error: householdMembersError } = await admin.from("household_members").select("user_id").eq("household_id", message.household_id);
