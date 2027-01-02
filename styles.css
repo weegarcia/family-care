@@ -382,3 +382,4 @@ body{
   .calendar-legend{gap:6px 10px}
   .home-highlights-heading{align-items:flex-start;flex-direction:column}
 }
+\n.member-quick-call{display:inline-flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;font:inherit}.member-quick-call small{font-size:10px;font-weight:700;opacity:.78}.member-quick-call:disabled{opacity:.55;cursor:wait}.family-call-actions{display:flex;gap:8px;flex-wrap:wrap}.family-call-actions button{flex:1 1 140px}\n
