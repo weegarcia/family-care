@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://ytwaaghayvitoaxurkmu.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_LfAreVfAPuaJEg-v8saB5Q_nJBhT3hk";
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 // Set this to the public VAPID key paired with VAPID_PRIVATE_KEY in Supabase Edge Function secrets.
-const PUSH_VAPID_PUBLIC_KEY = "";
+const PUSH_VAPID_PUBLIC_KEY = "BCQhVr6sZPfN8lO91LE88GxIqnvFmX21AOyWsncfN6dPLzi6kR7tf6ZIxE4qO1LBX7H5ca7aSAfoOjmv9aLWx5g";
 let user = null;
 let householdId = null;
 let householdName = "";
@@ -100,7 +100,17 @@ $("auth-form").addEventListener("submit",async(e)=>{
   finally{$("auth-submit").disabled=false;}
 });
 
-$("signout").addEventListener("click",async()=>{await supabase.auth.signOut();});
+$("signout").addEventListener("click",async()=>{
+ try{
+  const registration=familyServiceWorkerRegistration||await registerFamilyServiceWorker();
+  const subscription=registration?await registration.pushManager.getSubscription():null;
+  if(subscription&&user){
+   await supabase.from("family_push_subscriptions").delete().eq("user_id",user.id).eq("endpoint",subscription.endpoint);
+   await subscription.unsubscribe();
+  }
+ }catch(err){console.warn("Could not clear this device push subscription",err);}
+ await supabase.auth.signOut();
+});
 supabase.auth.onAuthStateChange((event,session)=>{
   user=session?.user||null;
   if(event==="PASSWORD_RECOVERY"){passwordRecovery=true;hide("auth-view");hide("app-view");hide("setup-view");show("password-reset-view");return;}
@@ -136,7 +146,7 @@ function applyUserTheme(profile){
   root.style.setProperty("--user-theme-accent",palette.accent);
   root.style.setProperty("--user-theme-accent-hover",palette.hover);
 }
-function renderSignedOut(){clearUserTheme();hide("app-view");hide("setup-view");hide("password-reset-view");show("auth-view");hide("signout");hide("profile-open");if($("profile-dialog").open)$("profile-dialog").close();}
+function renderSignedOut(){clearUserTheme();hide("app-view");hide("setup-view");hide("password-reset-view");show("auth-view");hide("signout");hide("profile-open");hide("push-toggle");if($("profile-dialog").open)$("profile-dialog").close();}
 async function boot(){
   if(!user) return;
   if(user.is_anonymous){
@@ -149,7 +159,8 @@ async function boot(){
   if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
   if(!data){hide("app-view");show("setup-view");return;}
   householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
-  registerFamilyServiceWorker();
+  await registerFamilyServiceWorker();
+  await syncFamilyPushButton();
   $("household-title").textContent=householdName;
   hide("setup-view");show("app-view");show("profile-open");
   await refreshAll();
@@ -678,7 +689,62 @@ document.addEventListener("click",async(event)=>{
 
 
 async function markFamilyMessagesRead(){ return; }
-function registerFamilyServiceWorker(){if("serviceWorker" in navigator)navigator.serviceWorker.register("./service-worker.js").catch(err=>console.warn("Service worker unavailable",err));}
+let familyServiceWorkerRegistration=null;
+async function registerFamilyServiceWorker(){
+ if(!("serviceWorker" in navigator))return null;
+ try{familyServiceWorkerRegistration=await navigator.serviceWorker.register("./service-worker.js");return familyServiceWorkerRegistration;}
+ catch(err){console.warn("Service worker unavailable",err);return null;}
+}
+function decodeVapidKey(value){
+ const padded=value+"=".repeat((4-value.length%4)%4);
+ const raw=atob(padded.replace(/-/g,"+").replace(/_/g,"/"));
+ return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+}
+async function syncFamilyPushButton(){
+ const button=$("push-toggle");if(!button)return;
+ button.classList.remove("hidden");
+ if(!PUSH_VAPID_PUBLIC_KEY||!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+  button.disabled=true;button.textContent="แจ้งเตือนไม่รองรับ";button.title="เบราว์เซอร์นี้ยังไม่รองรับ Web Push";return;
+ }
+ try{
+  const registration=familyServiceWorkerRegistration||await registerFamilyServiceWorker();
+  const subscription=registration?await registration.pushManager.getSubscription():null;
+  button.disabled=!registration;button.textContent=subscription?"ปิดแจ้งเตือน":"เปิดแจ้งเตือน";
+ }catch(err){button.disabled=true;button.textContent="แจ้งเตือนยังไม่พร้อม";console.warn("Push status unavailable",err);}
+}
+async function toggleFamilyPush(){
+ const button=$("push-toggle");if(!button||!user||!householdId)return;
+ button.disabled=true;
+ try{
+  const registration=familyServiceWorkerRegistration||await registerFamilyServiceWorker();
+  if(!registration)throw new Error("ลงทะเบียนการแจ้งเตือนไม่สำเร็จ");
+  let subscription=await registration.pushManager.getSubscription();
+  if(subscription){
+   const endpoint=subscription.endpoint;
+   const {error}=await supabase.from("family_push_subscriptions").delete().eq("user_id",user.id).eq("endpoint",endpoint);
+   if(error)throw error;
+   await subscription.unsubscribe();
+   button.textContent="เปิดแจ้งเตือน";
+   msg("app-notice","ปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว",true);
+   return;
+  }
+  if(Notification.permission==="denied")throw new Error("การแจ้งเตือนถูกปิดในตั้งค่าเบราว์เซอร์ กรุณาอนุญาตจากการตั้งค่าอุปกรณ์ก่อน");
+  const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+  if(permission!=="granted")throw new Error("ยังไม่ได้อนุญาตให้ส่งการแจ้งเตือน");
+  subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(PUSH_VAPID_PUBLIC_KEY)});
+  const keys=subscription.toJSON().keys||{};
+  if(!keys.p256dh||!keys.auth)throw new Error("อ่านข้อมูลการสมัครรับแจ้งเตือนไม่สำเร็จ");
+  const {error}=await supabase.from("family_push_subscriptions").upsert({
+   user_id:user.id,household_id:householdId,endpoint:subscription.endpoint,p256dh:keys.p256dh,auth:keys.auth,user_agent:navigator.userAgent
+  },{onConflict:"endpoint"});
+  if(error){await subscription.unsubscribe();throw error;}
+  button.textContent="ปิดแจ้งเตือน";
+  msg("app-notice","เปิดรับการแจ้งเตือนบนอุปกรณ์นี้แล้ว",true);
+ }catch(err){
+  msg("app-notice",err.message||"เปิดการแจ้งเตือนไม่สำเร็จ");
+ }finally{button.disabled=false;}
+}
+$("push-toggle").addEventListener("click",toggleFamilyPush);
 function renderMessageRecipientChoices(){const target=$("family-message-recipients");if(!target)return;target.innerHTML=householdUsers.filter(m=>m.user_id!==user.id).map(m=>'<label class="message-recipient"><input type="checkbox" value="'+m.user_id+'"><span>'+esc(m.display_name)+'</span></label>').join("")||'<p class="empty">ยังไม่มีคนอื่นในบ้านที่ใช้แอป</p>';}
 function messageSenderName(id){return householdUsers.find(m=>m.user_id===id)?.display_name||"คนในบ้าน";}
 function familyMessagePostitHtml(message,recipients,replies,readRow){
@@ -742,6 +808,7 @@ $("family-message-form").addEventListener("submit",async e=>{
  try{
   const options=$("family-message-options").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,8);const {data:message,error}=await supabase.from("family_messages").insert({household_id:householdId,kind:$("family-message-kind").value,title,body,reply_options:options,sender_user_id:user.id}).select("*").single();if(error)throw error;
   const {error:recipientError}=await supabase.from("family_message_recipients").insert(selected.map(recipient_user_id=>({message_id:message.id,household_id:householdId,recipient_user_id})));if(recipientError)throw recipientError;
+  const {error:pushError}=await supabase.functions.invoke("family-push",{body:{mode:"message",message_id:message.id}});if(pushError)console.warn("Family push delivery unavailable",pushError);
   e.target.reset();closeCreateForm("family-message-form");msg("family-message-status","แปะโพสต์อิทบนกระดานแล้ว 💛",true);selectedPostDate=localDate();$("family-message-date").value=selectedPostDate;await loadFamilyMessages();
  }catch(err){msg("family-message-status",err.message||"สร้างโพสต์อิทไม่สำเร็จ");}finally{button.disabled=false;}
 });
