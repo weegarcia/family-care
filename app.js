@@ -1162,10 +1162,11 @@ function inventoryEstimate(item){
   const rate=Number(item.daily_usage_quantity||0);
   const quantity=Math.max(0,Number(item.stock_quantity||0)-rate*elapsed);
   const days=rate>0?quantity/rate:null;
+  const servings=item.serving_quantity?quantity/Number(item.serving_quantity):null;
   const warning=item.warning_threshold_quantity===null?null:Number(item.warning_threshold_quantity);
   const critical=Number(item.critical_threshold_quantity||0);
   const status=quantity<=critical?"critical":warning!==null&&quantity<=warning?"low":"ok";
-  return {quantity,days,status};
+  return {quantity,days,status,servings};
 }
 function inventoryStatusLabel(status){return status==="critical"?"ต้องซื้อ":status==="low"?"ใกล้หมด":"ปกติ";}
 function inventoryOwnerName(item){return item.subject_profile_id?members.find(p=>p.id===item.subject_profile_id)?.display_name||"สมาชิก":"ส่วนกลาง";}
@@ -1179,6 +1180,7 @@ function inventoryPackLabel(item,quantity=Number(item.stock_quantity||0)){
 function inventoryItemCard(item){
   const estimate=inventoryEstimate(item),canEdit=canEditRecord(item.created_by,item.subject_profile_id);
   const days=estimate.days===null?"ยังไม่กำหนดอัตราใช้":estimate.days<1?"น้อยกว่า 1 วัน":"ประมาณ "+inventoryNumber(estimate.days)+" วัน";
+  const servings=estimate.servings===null?"": " · ทำได้อีก "+inventoryNumber(estimate.servings)+" "+esc(item.serving_unit);
   const history=householdInventoryEvents.filter(e=>e.item_id===item.id).slice(0,5);
   const historyHtml=history.length?history.map(e=>'<li><span>'+({consume:"ใช้ไป",restock:"ซื้อเพิ่ม",adjustment:"ปรับยอด"})[e.event_type]+'</span> '+inventoryNumber(e.quantity)+' '+esc(e.unit)+' · '+dateTime(e.created_at)+(e.note?"<small>"+esc(e.note)+"</small>":"")+'</li>').join(""):'<li class="muted">ยังไม่มีประวัติการเคลื่อนไหว</li>';
   return '<details class="inventory-item-card"><summary class="inventory-card-summary"><span class="inventory-card-main"><strong>'+esc(item.title)+'</strong><small>'+esc(item.category)+' · '+esc(inventoryOwnerName(item))+'</small></span><span class="inventory-card-stock"><strong>'+inventoryNumber(estimate.quantity)+' '+esc(item.stock_unit)+'</strong><small>'+esc(days)+'</small></span><span class="inventory-status '+estimate.status+'">'+inventoryStatusLabel(estimate.status)+'</span></summary><div class="inventory-card-details"><p>'+esc(item.details||"ไม่มีรายละเอียดเพิ่มเติม")+'</p>'+(inventoryPackLabel(item,estimate.quantity)?'<small class="inventory-pack-note">'+inventoryPackLabel(item,estimate.quantity)+'</small>':"")+'<div class="inventory-detail-grid"><span>ยอดที่ตรวจนับล่าสุด <b>'+inventoryNumber(item.stock_quantity)+' '+esc(item.stock_unit)+'</b></span><span>ใช้เฉลี่ยต่อวัน <b>'+(item.daily_usage_quantity===null?"ยังไม่กำหนด":inventoryNumber(item.daily_usage_quantity)+" "+esc(item.stock_unit))+'</b></span><span>เตือนเหลือง <b>'+(item.warning_threshold_quantity===null?"ไม่ตั้ง":inventoryNumber(item.warning_threshold_quantity)+" "+esc(item.stock_unit))+'</b></span><span>เตือนแดง <b>'+inventoryNumber(item.critical_threshold_quantity)+' '+esc(item.stock_unit)+'</b></span></div><div class="inventory-actions">'+(canEdit?'<button type="button" class="mini-button" data-inventory-edit="'+item.id+'">แก้ไขข้อมูล</button><button type="button" class="mini-button" data-inventory-archive="'+item.id+'">เก็บรายการ</button>':"")+'</div><form class="inventory-event-form" data-inventory-event="'+item.id+'"><strong>บันทึกความเคลื่อนไหว</strong><div class="inventory-event-fields"><label>ทำอะไร<select name="event_type"><option value="consume">ใช้ไป</option><option value="restock">ซื้อ / รับของเข้า</option><option value="adjustment">ปรับยอดตามที่นับได้</option></select></label><label>จำนวน<input name="quantity" type="number" min="0" step="0.001" required></label></div><label>หมายเหตุ (ถ้ามี)<input name="note" maxlength="300" placeholder="เช่น ซื้อเพิ่ม 2 แพ็ก"></label><button class="mini-button" type="submit" '+(canEdit?"":"disabled")+'>บันทึกยอด</button></form><div class="inventory-history"><strong>ประวัติล่าสุด</strong><ul>'+historyHtml+'</ul></div></div></details>';
@@ -1196,6 +1198,7 @@ function renderInventory(){
   $("inventory-card-count").textContent=filtered.length+" รายการ";
   $("inventory-table-body").innerHTML=filtered.length?filtered.map(item=>{
     const days=item.estimate.days===null?"—":item.estimate.days<1?"< 1 วัน":inventoryNumber(item.estimate.days)+" วัน";
+    const servings=item.estimate.servings===null?"":" · "+inventoryNumber(item.estimate.servings)+" "+esc(item.serving_unit);
     return '<tr><td><span class="inventory-status '+item.estimate.status+'">'+inventoryStatusLabel(item.estimate.status)+'</span><strong>'+esc(item.title)+'</strong><small>'+esc(item.category)+'</small></td><td>'+esc(inventoryOwnerName(item))+'</td><td>'+inventoryNumber(item.estimate.quantity)+' '+esc(item.stock_unit)+'</td><td>'+days+'</td></tr>';
   }).join(""):'';
   $("inventory-table-empty").classList.toggle("hidden",filtered.length>0);
@@ -1233,10 +1236,11 @@ $("inventory-cancel-edit").addEventListener("click",()=>{resetInventoryForm();cl
 $("inventory-form").addEventListener("submit",async event=>{
   event.preventDefault();
   const title=$("inventory-title").value.trim(),unit=$("inventory-unit").value.trim();
-  const stock=Number($("inventory-stock").value),packRaw=$("inventory-pack-quantity").value,dailyRaw=$("inventory-daily-use").value,warningRaw=$("inventory-warning").value,criticalRaw=$("inventory-critical").value;
+  const stock=Number($("inventory-stock").value),packRaw=$("inventory-pack-quantity").value,dailyRaw=$("inventory-daily-use").value,servingRaw=$("inventory-serving-quantity").value,servingUnit=$("inventory-serving-unit").value.trim(),warningRaw=$("inventory-warning").value,criticalRaw=$("inventory-critical").value;
   if(!title||!unit||!Number.isFinite(stock)||stock<0){msg("inventory-message","กรุณาตรวจสอบชื่อรายการ ยอดคงเหลือ และหน่วยนับ");return;}
   if((packRaw!==""&&!$("inventory-pack-unit").value.trim())||($("inventory-pack-unit").value.trim()&&packRaw==="")){msg("inventory-message","กรอกจำนวนต่อแพ็กและหน่วยบรรจุให้ครบทั้งสองช่อง");return;}
-  const base={title,category:$("inventory-category").value.trim()||"อื่น ๆ",details:$("inventory-details").value.trim()||null,package_quantity:packRaw===""?null:Number(packRaw),package_unit:$("inventory-pack-unit").value.trim()||null,daily_usage_quantity:dailyRaw===""?null:Number(dailyRaw),warning_threshold_quantity:warningRaw===""?null:Number(warningRaw),critical_threshold_quantity:criticalRaw===""?0:Number(criticalRaw),updated_by:user.id};
+  if((servingRaw!==""&&!servingUnit)||(servingUnit&&servingRaw==="")){msg("inventory-message","กรอกปริมาณต่อหนึ่งครั้งและหน่วยผลลัพธ์ให้ครบทั้งสองช่อง");return;}
+  const base={title,category:$("inventory-category").value.trim()||"อื่น ๆ",details:$("inventory-details").value.trim()||null,package_quantity:packRaw===""?null:Number(packRaw),package_unit:$("inventory-pack-unit").value.trim()||null,daily_usage_quantity:dailyRaw===""?null:Number(dailyRaw),serving_quantity:servingRaw===""?null:Number(servingRaw),serving_unit:servingUnit||null,warning_threshold_quantity:warningRaw===""?null:Number(warningRaw),critical_threshold_quantity:criticalRaw===""?0:Number(criticalRaw),updated_by:user.id};
   const button=event.submitter||$("inventory-form").querySelector('button[type="submit"]');button.disabled=true;
   try{
     let result;
@@ -1255,7 +1259,7 @@ document.addEventListener("click",async event=>{
     const item=householdInventoryItems.find(x=>x.id===edit.dataset.inventoryEdit);if(!item||!canEditRecord(item.created_by,item.subject_profile_id))return;
     editingInventoryId=item.id;$("inventory-title").value=item.title;$("inventory-category").value=item.category||"อื่น ๆ";$("inventory-details").value=item.details||"";
     $("inventory-stock").value=inventoryEstimate(item).quantity;$("inventory-stock").disabled=true;$("inventory-unit").value=item.stock_unit;$("inventory-unit").disabled=true;$("inventory-profile").value=item.subject_profile_id||"";$("inventory-profile").disabled=true;
-    $("inventory-pack-quantity").value=item.package_quantity??"";$("inventory-pack-unit").value=item.package_unit||"";$("inventory-daily-use").value=item.daily_usage_quantity??"";$("inventory-warning").value=item.warning_threshold_quantity??"";$("inventory-critical").value=item.critical_threshold_quantity??0;
+    $("inventory-pack-quantity").value=item.package_quantity??"";$("inventory-pack-unit").value=item.package_unit||"";$("inventory-daily-use").value=item.daily_usage_quantity??"";$("inventory-serving-quantity").value=item.serving_quantity??"";$("inventory-serving-unit").value=item.serving_unit||"";$("inventory-warning").value=item.warning_threshold_quantity??"";$("inventory-critical").value=item.critical_threshold_quantity??0;
     $("inventory-form").querySelector("h3").textContent="แก้ไขรายการของใช้";$("inventory-form").querySelector('button[type="submit"]').textContent="บันทึกการแก้ไข";show("inventory-cancel-edit");show("inventory-form");$("inventory-form").scrollIntoView({behavior:"smooth",block:"start"});return;
   }
   const archive=event.target.closest("[data-inventory-archive]");
