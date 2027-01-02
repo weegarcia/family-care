@@ -334,6 +334,7 @@ async function loadMembers(){
     catch(err){msg("profile-message",err.message||"บันทึกไม่สำเร็จ");}
     finally{button.disabled=false;}
   }));
+  document.querySelectorAll("[data-profile-details]").forEach(form=>form.addEventListener("submit",saveProfileDetails));
   document.querySelectorAll("[data-create-invite]").forEach(button=>button.addEventListener("click",()=>createProfileInvite(button.dataset.createInvite,button)));
   document.querySelectorAll("[data-copy-profile-invite]").forEach(button=>button.addEventListener("click",async()=>{
     const input=$("profile-invite-url-"+button.dataset.copyProfileInvite);
@@ -421,6 +422,30 @@ function populateProfileSelects(){
     select.innerHTML='<option value="">เลือกประวัติสมาชิก</option>'+editable.map(p=>'<option value="'+p.id+'">'+esc(p.display_name)+'</option>').join("");
     if(editable.some(p=>p.id===previous))select.value=previous;
   });
+}
+async function saveProfileDetails(event){
+  event.preventDefault();
+  const form=event.currentTarget,profileId=form.dataset.profileDetails;
+  const button=form.querySelector('button[type="submit"]');
+  const values=Object.fromEntries(new FormData(form).entries());
+  const clean=value=>String(value||'').trim()||null;
+  const payload={
+    household_id:householdId,profile_id:profileId,phone:clean(values.phone),birth_date:clean(values.birth_date),
+    blood_type:clean(values.blood_type),drug_allergies:clean(values.drug_allergies),food_allergies:clean(values.food_allergies),
+    allergy_reactions:clean(values.allergy_reactions),emergency_notes:clean(values.emergency_notes),updated_by:user.id
+  };
+  button.disabled=true;
+  try{
+    const {data:existing,error:readError}=await supabase.from('family_profile_details').select('id').eq('profile_id',profileId).maybeSingle();
+    if(readError)throw readError;
+    const result=existing
+      ?await supabase.from('family_profile_details').update(payload).eq('profile_id',profileId)
+      :await supabase.from('family_profile_details').insert({...payload,created_by:user.id});
+    if(result.error)throw result.error;
+    msg('profile-message','บันทึกข้อมูลสมาชิกแล้ว',true);
+    await loadMembers();
+  }catch(err){msg('profile-message',err.message||'บันทึกข้อมูลสมาชิกไม่สำเร็จ');}
+  finally{button.disabled=false;}
 }
 async function createProfileInvite(profileId,button){
   button.disabled=true;
