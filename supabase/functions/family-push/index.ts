@@ -3,13 +3,13 @@ import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")!;
-const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")!;
-const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:family-care-admin@example.invalid";
-const cronSecret = Deno.env.get("FAMILY_PUSH_CRON_SECRET")!;
 const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-const pushConfigured = !!(publicKey && privateKey && subject && url && serviceKey);
-if (pushConfigured) webpush.setVapidDetails(subject, publicKey, privateKey);
+async function loadPushConfig(){
+  const {data,error}=await admin.rpc("get_family_push_secrets");
+  if(error||!data?.public_key||!data?.private_key||!data?.subject||!data?.cron_secret) return null;
+  webpush.setVapidDetails(data.subject,data.public_key,data.private_key);
+  return {cronSecret:data.cron_secret};
+}
 
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-cron-secret" }
@@ -36,10 +36,11 @@ Deno.serve(async(req)=>{
   if(req.method==="OPTIONS") return new Response("ok",{headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-cron-secret"}});
   if(req.method!=="POST") return json({error:"Method not allowed"},405);
   try{
-    if (!pushConfigured) return json({error:"Push secrets are not configured"},503);
+    const config=await loadPushConfig();
+    if(!config) return json({error:"Push secrets are not configured in Vault"},503);
     const body=await req.json();
     if(body.mode==="reminders"){
-      if(!cronSecret||req.headers.get("x-cron-secret")!==cronSecret) return json({error:"Unauthorized"},401);
+      if(req.headers.get("x-cron-secret")!==config.cronSecret) return json({error:"Unauthorized"},401);
       const now=new Date();
       const bangkokHour=Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Bangkok",hour:"2-digit",hourCycle:"h23"}).format(now));
       if(bangkokHour<7||bangkokHour>=22) return json({ok:true,quietHours:true,sent:0});
