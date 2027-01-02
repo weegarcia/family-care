@@ -417,3 +417,10 @@ body{
 .profile-medication-section li{padding:2px 0}
 .profile-medication-label{margin:8px 0 3px;font-size:12px;font-weight:700;color:#66503e}
 .profile-medication-section .mini-button{margin-top:4px}
+
+/* Keep the family section navigation available while scrolling */
+.tabs{position:sticky;top:66px;z-index:90;padding:10px 0 12px;margin:0 0 17px;background:#f5f1e9f2;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #e5ddd2}
+.home-family-identity{margin:0;align-items:center}
+.home-family-identity h1{font-size:clamp(21px,4.5vw,29px);overflow-wrap:anywhere}
+.home-hero{align-items:center}
+@media(max-width:560px){.tabs{top:61px;gap:6px}.tab{padding:8px 12px;font-size:12px}.home-family-identity{align-items:flex-start;flex-direction:column;gap:7px}.home-family-identity .user-chip{max-width:100%}}
