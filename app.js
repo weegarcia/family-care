@@ -115,8 +115,10 @@ supabase.auth.onAuthStateChange((event,session)=>{
   user=session?.user||null;
   if(event==="PASSWORD_RECOVERY"){passwordRecovery=true;hide("auth-view");hide("app-view");hide("setup-view");show("password-reset-view");return;}
   if(passwordRecovery)return;
-  if(user && inviteToken) acceptInvitation();
-  else if(user) boot();
+  // Supabase auth callbacks run while the auth lock is held. Defer follow-up
+  // Supabase work until after the callback returns to avoid a lock deadlock.
+  if(user && inviteToken) setTimeout(()=>{void acceptInvitation();},0);
+  else if(user) setTimeout(()=>{void boot();},0);
   else renderSignedOut();
 });
 
@@ -147,23 +149,33 @@ function applyUserTheme(profile){
   root.style.setProperty("--user-theme-accent-hover",palette.hover);
 }
 function renderSignedOut(){clearUserTheme();hide("app-view");hide("setup-view");hide("password-reset-view");show("auth-view");hide("signout");hide("profile-open");hide("push-toggle");if($("profile-dialog").open)$("profile-dialog").close();}
-async function boot(){
-  if(!user) return;
-  if(user.is_anonymous){
-    await supabase.auth.signOut();
-    msg("auth-message","บัญชีชั่วคราวไม่รองรับแล้ว กรุณาเข้าสู่ระบบด้วยบัญชีอีเมลของตัวเอง");
-    return;
-  }
-  hide("auth-view"); show("signout"); $("user-email").textContent=user.email||"สมาชิก";
-  const {data,error}=await supabase.from("household_members").select("household_id,role,households(id,name)").eq("user_id",user.id).limit(1).maybeSingle();
-  if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
-  if(!data){hide("app-view");show("setup-view");return;}
-  householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
-  await registerFamilyServiceWorker();
-  await syncFamilyPushButton();
-  $("household-title").textContent=householdName;
-  hide("setup-view");show("app-view");show("profile-open");
-  await refreshAll();
+let bootPromise=null;
+function boot(){
+  if(bootPromise)return bootPromise;
+  bootPromise=(async()=>{
+    if(!user)return;
+    if(user.is_anonymous){
+      await supabase.auth.signOut();
+      msg("auth-message","บัญชีชั่วคราวไม่รองรับแล้ว กรุณาเข้าสู่ระบบด้วยบัญชีอีเมลของตัวเอง");
+      return;
+    }
+    hide("auth-view"); show("signout"); $("user-email").textContent=user.email||"สมาชิก";
+    const {data,error}=await supabase.from("household_members").select("household_id,role,households(id,name)").eq("user_id",user.id).limit(1).maybeSingle();
+    if(error){show("setup-view");msg("setup-message","โหลดข้อมูลครอบครัวไม่สำเร็จ: "+error.message);return;}
+    if(!data){hide("app-view");show("setup-view");return;}
+    householdId=data.household_id; householdName=data.households?.name||"ครอบครัว";
+    $("household-title").textContent=householdName;
+    hide("setup-view");show("app-view");show("profile-open");
+    // Notification setup is optional and must never block signing in or opening Family Care.
+    void (async()=>{
+      try{
+        await registerFamilyServiceWorker();
+        await syncFamilyPushButton();
+      }catch(err){console.warn("Notification setup deferred",err);}
+    })();
+    await refreshAll();
+  })().finally(()=>{bootPromise=null;});
+  return bootPromise;
 }
 $("household-form").addEventListener("submit",async(e)=>{
   e.preventDefault();
