@@ -191,7 +191,7 @@
           <label>ชื่อรายการ<input id="inventory-title" maxlength="160" placeholder="เช่น น้ำดื่ม, ข้าวสาร, ผ้าอ้อม" required></label>
           <label>หมวดหมู่<input id="inventory-category" maxlength="60" placeholder="เช่น อาหาร, เครื่องดื่ม, ของใช้เด็ก" value="อาหาร"></label>
           <label>ของใคร<select id="inventory-profile"><option value="">ของใช้ส่วนกลางทั้งบ้าน</option></select><small class="field-hint">เลือกสมาชิกเมื่อเป็นของใช้ประจำตัว</small></label>
-          <label>ยอดคงเหลือเริ่มต้น<input id="inventory-stock" type="number" min="0" step="0.001" value="0" required></label>
+          <label>ยอดคงเหลือเริ่มต้น (หน่วยหลัก)<input id="inventory-stock" type="number" min="0" step="0.001" value="0" required><small class="field-hint">เช่น มี 2 แพ็ก แพ็กละ 12 ขวด ให้กรอก 24 ขวด</small></label>
           <label>หน่วยนับหลัก<input id="inventory-unit" maxlength="30" placeholder="เช่น ขวด, ชิ้น, กรัม, กก." required></label>
           <label>หนึ่งแพ็ก / กล่อง มี<input id="inventory-pack-quantity" type="number" min="0.001" step="0.001" placeholder="เช่น 12"></label>
           <label>หน่วยบรรจุ<input id="inventory-pack-unit" maxlength="30" placeholder="เช่น ขวด, ชิ้น (ต่อแพ็ก)"></label>
