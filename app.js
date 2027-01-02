@@ -100,7 +100,17 @@ $("auth-form").addEventListener("submit",async(e)=>{
   finally{$("auth-submit").disabled=false;}
 });
 
-$("signout").addEventListener("click",async()=>{await supabase.auth.signOut();});
+$("signout").addEventListener("click",async()=>{
+ try{
+  const registration=familyServiceWorkerRegistration||await registerFamilyServiceWorker();
+  const subscription=registration?await registration.pushManager.getSubscription():null;
+  if(subscription&&user){
+   await supabase.from("family_push_subscriptions").delete().eq("user_id",user.id).eq("endpoint",subscription.endpoint);
+   await subscription.unsubscribe();
+  }
+ }catch(err){console.warn("Could not clear this device push subscription",err);}
+ await supabase.auth.signOut();
+});
 supabase.auth.onAuthStateChange((event,session)=>{
   user=session?.user||null;
   if(event==="PASSWORD_RECOVERY"){passwordRecovery=true;hide("auth-view");hide("app-view");hide("setup-view");show("password-reset-view");return;}
