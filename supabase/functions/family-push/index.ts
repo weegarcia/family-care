@@ -45,7 +45,7 @@ const sendToUser = (userId: string, title: string, body: string, messageId: stri
 
 async function processQueuedPushes() {
   if (bangkokHour() < 7 || bangkokHour() >= 22) return { checked: 0, sent: 0, quietHours: true };
-  const { data: rows, error } = await admin.from("family_push_queue").select("id,household_id,profile_id,recipient_user_id,title,body,url,tag")
+  const { data: rows, error } = await admin.from("family_push_queue").select("id,household_id,profile_id,creator_user_id,recipient_user_id,title,body,url,tag")
     .is("sent_at", null).lte("available_at", new Date().toISOString()).order("available_at").limit(100);
   if (error) throw error;
   let sent = 0;
@@ -57,7 +57,7 @@ async function processQueuedPushes() {
         admin.from("family_profiles").select("auth_user_id").eq("id", row.profile_id).eq("household_id", row.household_id).maybeSingle(),
         admin.from("family_profile_permissions").select("can_view,can_manage").eq("profile_id", row.profile_id).eq("household_id", row.household_id).eq("member_user_id", row.recipient_user_id).maybeSingle()
       ]);
-      canStillView = !!profile && (membership.role === "owner" || profile.auth_user_id === row.recipient_user_id || !!permission?.can_view || !!permission?.can_manage);
+      canStillView = !!profile && (membership.role === "owner" || profile.auth_user_id === row.recipient_user_id || row.creator_user_id === row.recipient_user_id || !!permission?.can_view || !!permission?.can_manage);
     }
     if (canStillView) {
       await sendPayload(row.recipient_user_id, { title: row.title, body: row.body, url: row.url, tag: row.tag });
@@ -99,6 +99,7 @@ Deno.serve(async (req) => {
       if (req.headers.get("x-cron-secret") !== config.cronSecret) return json({ error: "Unauthorized" }, 401);
       const householdId = String(body.household_id || "");
       const actorId = String(body.actor_user_id || "");
+      const creatorId = String(body.creator_user_id || "");
       if (!householdId) return json({ error: "Missing household" }, 400);
       const { data: members, error: membersError } = await admin.from("household_members").select("user_id,role").eq("household_id", householdId);
       if (membersError) throw membersError;
@@ -114,7 +115,7 @@ Deno.serve(async (req) => {
         const permitted = new Set((permissions || []).filter(p => p.can_view || p.can_manage).map(p => p.member_user_id));
         const ownerIds = new Set((members || []).filter(m => m.role === "owner").map(m => m.user_id));
         const profileUserIds = new Set(profileRows.map(p => p.auth_user_id).filter(Boolean));
-        allowed = new Set([...allowed].filter(id => permitted.has(id) || ownerIds.has(id) || profileUserIds.has(id)));
+        allowed = new Set([...allowed].filter(id => permitted.has(id) || ownerIds.has(id) || profileUserIds.has(id) || id === creatorId));
       }
       // Explicit @mentions are resolved against family profile display names, then
       // intersected with the same household/profile access boundary.
@@ -133,7 +134,7 @@ Deno.serve(async (req) => {
         const payload = { title: "มีการอัปเดตใน Family Care", body: String(body.event_label || "มีข้อมูลที่คุณเข้าถึงได้ถูกอัปเดต"), url: "./", tag: String(body.event_key || crypto.randomUUID()) + ":" + recipientId };
         if (quiet) {
           const { error } = await admin.from("family_push_queue").insert({
-            household_id: householdId, profile_id: profileId, recipient_user_id: recipientId, title: payload.title, body: payload.body,
+            household_id: householdId, profile_id: profileId, creator_user_id: creatorId || null, recipient_user_id: recipientId, title: payload.title, body: payload.body,
             url: payload.url, tag: payload.tag, available_at: availableAt
           });
           if (error) throw error;
@@ -153,12 +154,15 @@ Deno.serve(async (req) => {
     if (messageError || !message || message.sender_user_id !== userData.user.id) return json({ error: "Message not found" }, 404);
     const { data: recipients, error: recipientError } = await admin.from("family_message_recipients").select("recipient_user_id").eq("message_id", message.id);
     if (recipientError) throw recipientError;
-    const recipientIds = new Set((recipients || []).map(r => r.recipient_user_id));
+    const { data: householdMembers, error: householdMembersError } = await admin.from("household_members").select("user_id").eq("household_id", message.household_id);
+    if (householdMembersError) throw householdMembersError;
+    const memberIds = new Set((householdMembers || []).map(m => m.user_id));
+    const recipientIds = new Set((recipients || []).map(r => r.recipient_user_id).filter(id => memberIds.has(id)));
     const { data: profiles, error: profilesError } = await admin.from("family_profiles").select("display_name,auth_user_id").eq("household_id", message.household_id);
     if (profilesError) throw profilesError;
     const textToScan = (message.title + " " + message.body).toLocaleLowerCase();
     for (const p of profiles || []) {
-      if (p.auth_user_id && p.display_name && textToScan.includes("@" + p.display_name.toLocaleLowerCase())) recipientIds.add(p.auth_user_id);
+      if (p.auth_user_id && memberIds.has(p.auth_user_id) && p.display_name && textToScan.includes("@" + p.display_name.toLocaleLowerCase())) recipientIds.add(p.auth_user_id);
     }
     const quiet = bangkokHour() < 7 || bangkokHour() >= 22;
     const availableAt = quiet ? nextBangkokMorning() : new Date().toISOString();
