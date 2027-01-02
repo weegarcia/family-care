@@ -703,6 +703,11 @@ function decodeVapidKey(value){
 async function syncFamilyPushButton(){
  const button=$("push-toggle");if(!button)return;
  button.classList.remove("hidden");
+ const appleMobile=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ const installed=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+ if(appleMobile&&!installed){
+  button.disabled=true;button.textContent="เพิ่มหน้าจอโฮมก่อน";button.title="บน iPhone/iPad ให้กดแชร์ > เพิ่มไปยังหน้าจอโฮม แล้วเปิด Family Care จากไอคอน";return;
+ }
  if(!PUSH_VAPID_PUBLIC_KEY||!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
   button.disabled=true;button.textContent="แจ้งเตือนไม่รองรับ";button.title="เบราว์เซอร์นี้ยังไม่รองรับ Web Push";return;
  }
