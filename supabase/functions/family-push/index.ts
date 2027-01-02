@@ -14,16 +14,6 @@ async function loadPushConfig() {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-cron-secret" }
 });
-const bangkokHour = () => Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Bangkok", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-const nextBangkokMorning = () => {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  const [y, m, d] = parts.split("-").map(Number);
-  const target = new Date(Date.UTC(y, m - 1, d, 0, 0, 0));
-  target.setUTCHours(0); // Bangkok 07:00 is UTC 00:00.
-  if (bangkokHour() >= 22) target.setUTCDate(target.getUTCDate() + 1);
-  return target.toISOString();
-};
 async function sendPayload(userId: string, payload: { title: string; body: string; url: string; tag: string; renotify?: boolean }) {
   const { data: subs, error } = await admin.from("family_push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id", userId);
   if (error) throw error;
@@ -44,7 +34,6 @@ const sendToUser = (userId: string, title: string, body: string, messageId: stri
   sendPayload(userId, { title, body, url: urlPath, tag, renotify });
 
 async function processQueuedPushes() {
-  if (bangkokHour() < 7 || bangkokHour() >= 22) return { checked: 0, sent: 0, quietHours: true };
   const { data: rows, error } = await admin.from("family_push_queue").select("id,household_id,profile_id,creator_user_id,recipient_user_id,title,body,url,tag")
     .is("sent_at", null).lte("available_at", new Date().toISOString()).order("available_at").limit(100);
   if (error) throw error;
@@ -65,7 +54,7 @@ async function processQueuedPushes() {
     }
     await admin.from("family_push_queue").update({ sent_at: new Date().toISOString() }).eq("id", row.id).is("sent_at", null);
   }
-  return { checked: rows?.length || 0, sent, quietHours: false };
+  return { checked: rows?.length || 0, sent };
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-cron-secret" } });
@@ -78,7 +67,6 @@ Deno.serve(async (req) => {
     if (body.mode === "reminders") {
       if (req.headers.get("x-cron-secret") !== config.cronSecret) return json({ error: "Unauthorized" }, 401);
       const queued = await processQueuedPushes();
-      if (queued.quietHours) return json({ ok: true, quietHours: true, queued });
       const now = new Date();
       const { data: due, error } = await admin.from("family_message_recipients")
         .select("message_id,recipient_user_id,household_id,reminder_count")
@@ -137,21 +125,12 @@ Deno.serve(async (req) => {
         for (const id of mentionIds) if ((members || []).some(m => m.user_id === id) && (!profileId || allowed.has(id))) allowed.add(id);
       }
       allowed.delete(actorId);
-      const quiet = bangkokHour() < 7 || bangkokHour() >= 22;
-      const availableAt = quiet ? nextBangkokMorning() : new Date().toISOString();
-      let queued = 0, sent = 0;
+      let sent = 0;
       for (const recipientId of allowed) {
         const payload = { title: "มีการอัปเดตใน Family Care", body: String(body.event_label || "มีข้อมูลที่คุณเข้าถึงได้ถูกอัปเดต"), url: "./", tag: String(body.event_key || crypto.randomUUID()) + ":" + recipientId };
-        if (quiet) {
-          const { error } = await admin.from("family_push_queue").insert({
-            household_id: householdId, profile_id: profileId, creator_user_id: creatorId || null, recipient_user_id: recipientId, title: payload.title, body: payload.body,
-            url: payload.url, tag: payload.tag, available_at: availableAt
-          });
-          if (error) throw error;
-          queued++;
-        } else sent += await sendPayload(recipientId, payload);
+        sent += await sendPayload(recipientId, payload);
       }
-      return json({ ok: true, recipients: allowed.size, sent, queued, quietHours: quiet });
+      return json({ ok: true, recipients: allowed.size, sent, queued: 0 });
     }
 
     const auth = req.headers.get("Authorization") || "";
@@ -167,19 +146,10 @@ Deno.serve(async (req) => {
       const { data: accepted, error: acceptedError } = await admin.from("family_message_recipients")
         .select("accepted_at").eq("message_id", call.id).eq("recipient_user_id", userData.user.id).maybeSingle();
       if (acceptedError || !accepted?.accepted_at) return json({ error: "Call acceptance not found" }, 403);
-      const quiet = bangkokHour() < 7 || bangkokHour() >= 22;
       const responseMode = body.response_mode === "poke" ? "poke" : "chat";
       const payload = { title: responseMode === "poke" ? "มีคนสะกิดตอบกลับแล้ว 👋" : "มีคนตอบรับและพร้อมพูดคุย 💬", body: responseMode === "poke" ? "อีกฝ่ายรับรู้แล้ว เปิด Family Care หากต้องการคุยต่อ" : "เปิด Family Care เพื่อเริ่มพูดคุย", url: "./#postit-" + call.id, tag: "family-call-response-" + call.id + "-" + responseMode };
-      if (quiet) {
-        const { error } = await admin.from("family_push_queue").insert({
-          household_id: call.household_id, recipient_user_id: call.sender_user_id, title: payload.title,
-          body: payload.body, url: payload.url, tag: payload.tag, available_at: nextBangkokMorning()
-        });
-        if (error) throw error;
-        return json({ ok: true, queued: 1, quietHours: true });
-      }
       const sent = await sendPayload(call.sender_user_id, payload);
-      return json({ ok: true, sent, queued: 0, quietHours: false });
+      return json({ ok: true, sent, queued: 0 });
     }
 
     if (body.mode !== "message" || typeof body.message_id !== "string") return json({ error: "Invalid request" }, 400);
@@ -197,9 +167,7 @@ Deno.serve(async (req) => {
     for (const p of profiles || []) {
       if (p.auth_user_id && memberIds.has(p.auth_user_id) && p.display_name && textToScan.includes("@" + p.display_name.toLocaleLowerCase())) recipientIds.add(p.auth_user_id);
     }
-    const quiet = bangkokHour() < 7 || bangkokHour() >= 22;
-    const availableAt = quiet ? nextBangkokMorning() : new Date().toISOString();
-    let sent = 0, queued = 0;
+    let sent = 0;
     for (const recipientId of recipientIds) {
       const isCall = message.kind === "call", isNote = message.kind === "note";
       const payload = {
@@ -208,13 +176,9 @@ Deno.serve(async (req) => {
         url: "./#postit-" + message.id,
         tag: (isCall ? "family-call-" : "family-message-") + message.id + ":" + recipientId
       };
-      if (quiet) {
-        const { error } = await admin.from("family_push_queue").insert({ household_id: message.household_id, recipient_user_id: recipientId, title: payload.title, body: payload.body, url: payload.url, tag: payload.tag, available_at: availableAt });
-        if (error) throw error;
-        queued++;
-      } else sent += await sendPayload(recipientId, payload);
+      sent += await sendPayload(recipientId, payload);
     }
-    return json({ ok: true, sent, queued, quietHours: quiet });
+    return json({ ok: true, sent, queued: 0 });
   } catch (err) {
     console.error(err);
     return json({ error: "Push notification failed" }, 500);

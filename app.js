@@ -392,7 +392,7 @@ function profileDetailsFormHtml(profile){
 function profileMedicationSummaryHtml(profile){
   const meds=medications.filter(m=>m.subject_profile_id===profile.id);
   const logs=medicationLogs.filter(l=>l.subject_profile_id===profile.id).slice(0,3);
-  const statusNames={taken:'กินแล้ว',not_taken:'ไม่ได้กิน',postponed:'เลื่อน',uncertain:'ไม่แน่ใจ'};
+  const statusNames={taken:'กินแล้ว',not_taken:'ไม่ได้กิน',deferred:'เลื่อน',postponed:'เลื่อน',uncertain:'ไม่แน่ใจ'};
   const medRows=meds.length?meds.map(m=>'<li><strong>'+esc(m.thai_name||m.english_name||m.generic_name||'ไม่ระบุชื่อยา')+'</strong> · '+(m.status==='stopped'?'หยุดติดตาม':'อยู่ในทะเบียน')+'</li>').join(''):'<li class="muted">ยังไม่มีรายการยาในทะเบียน</li>';
   const logRows=logs.length?logs.map(l=>'<li>'+dateTime(l.event_at)+' · '+esc(statusNames[l.status]||l.status)+'</li>').join(''):'<li class="muted">ยังไม่มีประวัติการกินยา</li>';
   return '<section class="profile-detail-section profile-medication-section"><h4>ทะเบียนยาและประวัติการกินยา</h4><p class="profile-medication-label">ยาที่บันทึกไว้</p><ul>'+medRows+'</ul><p class="profile-medication-label">ประวัติล่าสุด</p><ul>'+logRows+'</ul><button type="button" class="mini-button" data-open-tab="medicines">เปิดทะเบียนยา</button></section>';
@@ -440,7 +440,7 @@ async function saveProfileDetails(event){
   const payload={
     household_id:householdId,profile_id:profileId,phone:clean(values.phone),birth_date:clean(values.birth_date),
     blood_type:clean(values.blood_type),drug_allergies:clean(values.drug_allergies),food_allergies:clean(values.food_allergies),
-    allergy_reactions:clean(values.allergy_reactions),emergency_notes:clean(values.emergency_notes),updated_by:user.id
+    allergy_reactions:clean(values.allergy_reactions),emergency_notes:clean(values.emergency_notes),updated_by:user.id,updated_at:new Date().toISOString()
   };
   button.disabled=true;
   try{
