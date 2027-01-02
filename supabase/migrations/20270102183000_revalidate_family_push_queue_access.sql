@@ -1,0 +1,1 @@
+alter table public.family_push_queue add column if not exists profile_id uuid references public.family_profiles(id) on delete cascade;
