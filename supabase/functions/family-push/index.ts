@@ -86,10 +86,13 @@ Deno.serve(async (req) => {
       if (error) throw error;
       let sent = 0;
       for (const r of due || []) {
-        sent += await sendToUser(r.recipient_user_id, "ยังมีโพสต์อิทที่รอคำตอบ 💌", "เปิด Family Care เพื่ออ่านข้อความจากคนในบ้าน",
-          r.message_id, "./#postit-" + r.message_id, `family-message-${r.message_id}-reminder-${r.reminder_count + 1}`, true);
         const { data: messageKind } = await admin.from("family_messages").select("kind").eq("id", r.message_id).maybeSingle();
-        if (messageKind?.kind === "note") {
+        const isNote = messageKind?.kind === "note";
+        sent += await sendToUser(r.recipient_user_id,
+          isNote ? "ถึงเวลาเตือนความจำ 📝" : "ยังมีโพสต์อิทที่รอคำตอบ 💌",
+          isNote ? "เปิด Family Care เพื่อดูการเตือนความจำ" : "เปิด Family Care เพื่ออ่านข้อความจากคนในบ้าน",
+          r.message_id, "./#postit-" + r.message_id, `family-message-${r.message_id}-reminder-${r.reminder_count + 1}`, true);
+        if (isNote) {
           // A memory reminder is one-shot: it has no chat reply to stop repetition.
           await admin.from("family_message_recipients").update({ reminder_enabled: false, reminder_count: r.reminder_count + 1, next_reminder_at: null })
             .eq("message_id", r.message_id).eq("recipient_user_id", r.recipient_user_id).is("replied_at", null);
@@ -179,7 +182,7 @@ Deno.serve(async (req) => {
     }
 
     if (body.mode !== "message" || typeof body.message_id !== "string") return json({ error: "Invalid request" }, 400);
-    const { data: message, error: messageError } = await admin.from("family_messages").select("id,title,body,sender_user_id,household_id").eq("id", body.message_id).maybeSingle();
+    const { data: message, error: messageError } = await admin.from("family_messages").select("id,title,body,sender_user_id,household_id,kind").eq("id", body.message_id).maybeSingle();
     if (messageError || !message || message.sender_user_id !== userData.user.id) return json({ error: "Message not found" }, 404);
     const { data: recipients, error: recipientError } = await admin.from("family_message_recipients").select("recipient_user_id").eq("message_id", message.id);
     if (recipientError) throw recipientError;
@@ -197,7 +200,13 @@ Deno.serve(async (req) => {
     const availableAt = quiet ? nextBangkokMorning() : new Date().toISOString();
     let sent = 0, queued = 0;
     for (const recipientId of recipientIds) {
-      const payload = { title: "มีโพสต์อิทถึงคุณ 💌", body: "มีโพสต์อิทที่รอคำตอบ เปิด Family Care เพื่อดูรายละเอียด", url: "./#postit-" + message.id, tag: "family-message-" + message.id + ":" + recipientId };
+      const isCall = message.kind === "call", isNote = message.kind === "note";
+      const payload = {
+        title: isCall ? "มีคนเรียกคุณ 📣" : isNote ? "มีโน้ตเตือนความจำถึงคุณ 📝" : "มีโพสต์อิทถึงคุณ 💌",
+        body: isCall ? "เปิด Family Care เพื่อตอบรับและเริ่มคุย" : isNote ? "เปิด Family Care เพื่อดูการเตือนความจำ" : "มีโพสต์อิทที่รอคำตอบ เปิด Family Care เพื่อดูรายละเอียด",
+        url: "./#postit-" + message.id,
+        tag: (isCall ? "family-call-" : "family-message-") + message.id + ":" + recipientId
+      };
       if (quiet) {
         const { error } = await admin.from("family_push_queue").insert({ household_id: message.household_id, recipient_user_id: recipientId, title: payload.title, body: payload.body, url: payload.url, tag: payload.tag, available_at: availableAt });
         if (error) throw error;
