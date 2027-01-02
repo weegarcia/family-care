@@ -8,7 +8,8 @@ const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")!;
 const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:family-care-admin@example.invalid";
 const cronSecret = Deno.env.get("FAMILY_PUSH_CRON_SECRET")!;
 const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-webpush.setVapidDetails(subject, publicKey, privateKey);
+const pushConfigured = !!(publicKey && privateKey && subject && url && serviceKey);
+if (pushConfigured) webpush.setVapidDetails(subject, publicKey, privateKey);
 
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-cron-secret" }
@@ -35,6 +36,7 @@ Deno.serve(async(req)=>{
   if(req.method==="OPTIONS") return new Response("ok",{headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-cron-secret"}});
   if(req.method!=="POST") return json({error:"Method not allowed"},405);
   try{
+    if (!pushConfigured) return json({error:"Push secrets are not configured"},503);
     const body=await req.json();
     if(body.mode==="reminders"){
       if(!cronSecret||req.headers.get("x-cron-secret")!==cronSecret) return json({error:"Unauthorized"},401);
@@ -48,7 +50,7 @@ Deno.serve(async(req)=>{
       let sent=0;
       for(const r of due||[]){
         const message=(r as any).family_messages;
-        const n=await sendToUser(r.recipient_user_id,"ยังมีโพสต์อิทที่รอคำตอบ 💌",message.title+" · "+message.body.slice(0,100),r.message_id,"./#postit-"+r.message_id,`family-message-${r.message_id}-reminder-${r.reminder_count+1}`,true);
+        const n=await sendToUser(r.recipient_user_id,"ยังมีโพสต์อิทที่รอคำตอบ 💌","เปิด Family Care เพื่ออ่านข้อความจากคนในบ้าน",r.message_id,"./#postit-"+r.message_id,`family-message-${r.message_id}-reminder-${r.reminder_count+1}`,true);
         sent+=n;
         const next=new Date(now.getTime()+2*60*60*1000);
         await admin.from("family_message_recipients").update({reminder_count:r.reminder_count+1,next_reminder_at:next.toISOString()}).eq("message_id",r.message_id).eq("recipient_user_id",r.recipient_user_id).is("replied_at",null);
@@ -66,7 +68,7 @@ Deno.serve(async(req)=>{
     const {data:recipients,error:recipientError}=await admin.from("family_message_recipients").select("recipient_user_id").eq("message_id",message.id);
     if(recipientError) throw recipientError;
     let sent=0;
-    for(const recipient of recipients||[]) sent+=await sendToUser(recipient.recipient_user_id,"มีโพสต์อิทถึงคุณ 💌",message.title+" · "+message.body.slice(0,100),message.id,"./#postit-"+message.id);
+    for(const recipient of recipients||[]) sent+=await sendToUser(recipient.recipient_user_id,"มีโพสต์อิทถึงคุณ 💌","มีโพสต์อิทที่รอคำตอบ เปิด Family Care เพื่อดูรายละเอียด",message.id,"./#postit-"+message.id);
     return json({ok:true,sent});
   }catch(err){console.error(err);return json({error:"Push notification failed"},500);}
 });
