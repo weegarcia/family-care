@@ -1,16 +1,37 @@
--- Schedule the family post-it reminder worker using pg_cron + pg_net.
--- Before applying: save FAMILY_PUSH_CRON_SECRET as a Supabase Edge Function secret
--- and store the same value in Vault under family_push_cron_secret.
+-- Securely expose only the Family Care push secrets to the Edge Function service role.
+-- Values are stored separately in Supabase Vault and never committed to Git.
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
 
+create or replace function public.get_family_push_secrets()
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $function$
+  select jsonb_build_object(
+    'public_key', (select decrypted_secret from vault.decrypted_secrets where name = 'family_push_vapid_public_key' limit 1),
+    'private_key', (select decrypted_secret from vault.decrypted_secrets where name = 'family_push_vapid_private_key' limit 1),
+    'subject', (select decrypted_secret from vault.decrypted_secrets where name = 'family_push_vapid_subject' limit 1),
+    'cron_secret', (select decrypted_secret from vault.decrypted_secrets where name = 'family_push_cron_secret' limit 1)
+  );
+$function$;
+
+revoke all on function public.get_family_push_secrets() from public, anon, authenticated;
+grant execute on function public.get_family_push_secrets() to service_role;
+
 do $$
 begin
-  if not exists (
-    select 1 from vault.decrypted_secrets
-    where name = 'family_push_cron_secret'
-  ) then
-    raise exception 'Missing Vault secret: family_push_cron_secret';
+  if (
+    select count(*) from vault.decrypted_secrets
+    where name in (
+      'family_push_vapid_public_key',
+      'family_push_vapid_private_key',
+      'family_push_vapid_subject',
+      'family_push_cron_secret'
+    )
+  ) <> 4 then
+    raise exception 'Missing one or more Family Care push secrets in Vault';
   end if;
 end
 $$;
