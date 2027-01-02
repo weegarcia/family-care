@@ -360,19 +360,52 @@ function profileThemeOptions(selected){
 function profileAvatarOptions(selected){
  return Object.entries(profileAvatars).map(([key,glyph])=>'<option value="'+key+'" '+((selected||"heart")===key?"selected":"")+'>'+glyph+' '+({heart:"หัวใจ",flower:"ดอกไม้",sun:"พระอาทิตย์",star:"ดาว",cat:"แมว",dog:"สุนัข",person:"คน",moon:"พระจันทร์",leaf:"ใบไม้",home:"บ้าน",paw:"รอยเท้า",cloud:"เมฆ"}[key])+'</option>').join("");
 }
+function profileDetailsFormHtml(profile){
+  const d=profile.details||{};
+  const editable=profile.canManage||profile.auth_user_id===user?.id||profile.created_by===user?.id;
+  if(!editable){
+    const rows=[
+      d.phone?'<p><strong>เบอร์ติดต่อ:</strong> <a href="tel:'+esc(d.phone)+'">'+esc(d.phone)+'</a></p>':'',
+      d.birth_date?'<p><strong>วันเกิด:</strong> '+new Date(d.birth_date+'T12:00:00').toLocaleDateString('th-TH',{dateStyle:'long'})+'</p>':'',
+      d.blood_type?'<p><strong>กรุ๊ปเลือด:</strong> '+(d.blood_type==='unknown'?'ไม่ทราบ':esc(d.blood_type))+'</p>':'',
+      d.drug_allergies?'<p><strong>แพ้ยา:</strong> '+esc(d.drug_allergies)+'</p>':'',
+      d.food_allergies?'<p><strong>แพ้อาหาร:</strong> '+esc(d.food_allergies)+'</p>':'',
+      d.allergy_reactions?'<p><strong>อาการแพ้:</strong> '+esc(d.allergy_reactions)+'</p>':'',
+      d.emergency_notes?'<p><strong>ข้อมูลฉุกเฉิน:</strong> '+esc(d.emergency_notes)+'</p>':''
+    ].filter(Boolean).join('');
+    return '<div class="profile-detail-readonly">'+(rows||'<p class="muted">ยังไม่มีข้อมูลเพิ่มเติม หรือคุณไม่มีสิทธิ์ดูข้อมูลส่วนนี้</p>')+'</div>';
+  }
+  const blood=['A+','A-','B+','B-','AB+','AB-','O+','O-','unknown'];
+  return '<form class="profile-details-form" data-profile-details="'+profile.id+'">'+
+    '<div class="profile-detail-grid">'+
+    '<label>เบอร์ติดต่อ<input name="phone" type="tel" maxlength="40" autocomplete="tel" value="'+esc(d.phone||'')+'" placeholder="เบอร์โทรฉุกเฉิน"></label>'+
+    '<label>วันเดือนปีเกิด<input name="birth_date" type="date" value="'+esc(d.birth_date||'')+'"></label>'+
+    '<label>กรุ๊ปเลือด<select name="blood_type"><option value="">ยังไม่ระบุ</option>'+blood.map(v=>'<option value="'+v+'" '+(d.blood_type===v?'selected':'')+'>'+(v==='unknown'?'ไม่ทราบ':v)+'</option>').join('')+'</select></label>'+
+    '</div>'+
+    '<label>ประวัติแพ้ยา<textarea name="drug_allergies" rows="2" maxlength="4000" placeholder="ชื่อยาหรือกลุ่มยาที่แพ้">'+esc(d.drug_allergies||'')+'</textarea></label>'+
+    '<label>ประวัติแพ้อาหาร<textarea name="food_allergies" rows="2" maxlength="4000" placeholder="อาหารหรือส่วนประกอบที่แพ้">'+esc(d.food_allergies||'')+'</textarea></label>'+
+    '<label>อาการเมื่อแพ้ / ความรุนแรง<textarea name="allergy_reactions" rows="2" maxlength="4000" placeholder="เช่น ผื่น บวม หายใจลำบาก · ระบุเท่าที่ทราบ">'+esc(d.allergy_reactions||'')+'</textarea></label>'+
+    '<label>ข้อมูลสำคัญกรณีฉุกเฉิน<textarea name="emergency_notes" rows="2" maxlength="4000" placeholder="ข้อมูลที่ควรรู้เมื่อต้องช่วยเหลือฉุกเฉิน">'+esc(d.emergency_notes||'')+'</textarea></label>'+
+    '<button type="submit" class="mini-button">บันทึกข้อมูลสมาชิก</button></form>';
+}
 function profilePermissionHtml(profile){
   const perms=profilePermissions.filter(p=>p.profile_id===profile.id);
   const allManage=householdUsers.length>0&&householdUsers.every(u=>perms.some(x=>x.member_user_id===u.user_id&&x.can_manage));
   const controls=profile.canManage?'<details class="permission-settings"><summary>ตั้งค่าสิทธิ์</summary><label class="permission-all"><input type="checkbox" data-all-manage '+(allManage?'checked':'')+'> ทุกคนในบ้านจัดการข้อมูลได้</label><div class="permission-list">'+householdUsers.map(u=>{
     const p=perms.find(x=>x.member_user_id===u.user_id);
     return '<div class="permission-row"><strong>'+esc(u.display_name)+'</strong><label><input type="checkbox" data-view-user="'+u.user_id+'" '+(p?.can_view?'checked':'')+'> ดูข้อมูล</label><label><input type="checkbox" data-manage-user="'+u.user_id+'" '+(p?.can_manage?'checked':'')+'> จัดการ</label></div>';
-  }).join("")+'</div><button type="button" class="mini-button" data-save-permissions="'+profile.id+'">บันทึกสิทธิ์</button></details>':'<small class="muted">สิทธิ์เข้าถึงตามที่ได้รับ</small>';
+  }).join('')+'</div><button type="button" class="mini-button" data-save-permissions="'+profile.id+'">บันทึกสิทธิ์</button></details>':'<small class="muted">สิทธิ์เข้าถึงตามที่ได้รับ</small>';
   const rename=profile.canManage?'<form class="profile-rename" data-rename-profile="'+profile.id+'"><input data-rename-value maxlength="80" value="'+esc(profile.display_name)+'" aria-label="ชื่อสมาชิก"><button type="submit" class="mini-button">เปลี่ยนชื่อ</button></form>':'';
   const canEditStyle=profile.canManage||profile.auth_user_id===user?.id;
   const styleEditor=canEditStyle?'<form class="profile-style-form" data-profile-style="'+profile.id+'" data-profile-style-self="'+(profile.auth_user_id===user?.id?'true':'false')+'"><label>ไอคอนประจำตัว<select name="avatar_key">'+profileAvatarOptions(profile.avatar_key)+'</select></label><label>สีประจำตัว<select name="theme_color">'+profileThemeOptions(profile.theme_color)+'</select></label><button type="submit" class="mini-button">บันทึกไอคอนและสี</button></form>':'';
   const invite=profile.canManage&&!profile.auth_user_id?'<div class="profile-invite"><button type="button" class="mini-button" data-create-invite="'+profile.id+'">สร้างลิงก์ให้สมาชิกเข้าใช้</button><div id="profile-invite-'+profile.id+'" class="hidden"><input id="profile-invite-url-'+profile.id+'" readonly aria-label="ลิงก์เชื่อมบัญชี"><button type="button" class="mini-button" data-copy-profile-invite="'+profile.id+'">คัดลอกลิงก์</button></div></div>':'';
-  const avatar=profileAvatars[profile.avatar_key]||"☺",theme=profileThemes.some(t=>t.value===profile.theme_color)?profile.theme_color:"#F6DCE5";
-  return '<article class="profile-card" data-profile-permissions="'+profile.id+'" style="--profile-theme:'+theme+'"><div class="member-row"><span class="member-avatar">'+avatar+'</span><span><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span></div>'+rename+styleEditor+invite+controls+'</article>';
+  const avatar=profileAvatars[profile.avatar_key]||'☺';
+  const theme=profileThemes.some(t=>t.value===profile.theme_color)?profile.theme_color:'#F6DCE5';
+  const summary='<summary class="profile-card-summary"><span class="member-avatar">'+avatar+'</span><span class="profile-card-title"><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span><span class="profile-card-toggle">แตะเพื่อดูข้อมูล</span></summary>';
+  return '<details class="profile-card" data-profile-permissions="'+profile.id+'" style="--profile-theme:'+theme+'">'+summary+
+    '<div class="profile-card-content">'+rename+styleEditor+invite+
+    '<section class="profile-detail-section"><h4>ข้อมูลสมาชิกและข้อมูลฉุกเฉิน</h4>'+profileDetailsFormHtml(profile)+'</section>'+controls+
+    '</div></details>';
 }
 function populateProfileSelects(){
   const editable=members.filter(p=>p.canManage);
