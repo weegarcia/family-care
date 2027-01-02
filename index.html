@@ -77,12 +77,12 @@
           </div>
         </div>
         <p class="home-welcome">พื้นที่กลางของบ้าน ไว้ดูเรื่องสำคัญและช่วยกันดูแลกันในแต่ละวัน ♡</p>
-        <article class="summary-card member-summary home-member-card"><span>สมาชิกในบ้าน</span><div id="member-preview" class="member-preview"><span class="muted">กำลังโหลด…</span></div></article>
+        <article class="summary-card member-summary home-member-card"><span>สมาชิกในบ้าน (สะกิดด่วน)</span><div id="member-preview" class="member-preview"><span class="muted">กำลังโหลด…</span></div></article>
         <section class="panel home-calendar-panel" aria-label="ปฏิทินแพลนครอบครัว">
           <div class="home-calendar-heading"><div><p class="eyebrow">FAMILY PLANNER</p><h3>ปฏิทินของบ้าน</h3></div><div class="calendar-month-nav"><button id="home-calendar-prev" type="button" class="calendar-nav-button" aria-label="เดือนก่อนหน้า">‹</button><strong id="home-calendar-month"></strong><button id="home-calendar-next" type="button" class="calendar-nav-button" aria-label="เดือนถัดไป">›</button></div></div>
           <div class="home-calendar-weekdays"><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span><span>อา</span></div>
           <div id="home-calendar-days" class="home-calendar-days"></div>
-          <div class="calendar-legend"><span><i class="calendar-dot appointment"></i> นัดหมาย</span><span><i class="calendar-dot care"></i> ดูแล</span><span><i class="calendar-dot chore"></i> งานบ้าน</span><span><i class="calendar-dot note"></i> โพสต์อิท</span></div>
+          <div class="calendar-legend"><span><i class="calendar-dot appointment"></i> นัดหมาย</span><span><i class="calendar-dot care"></i> ดูแล</span><span><i class="calendar-dot chore"></i> งานบ้าน</span><span><i class="calendar-dot note"></i> โพสต์อิท</span><span><i class="calendar-dot birthday"></i> วันเกิด</span></div>
           <div id="home-calendar-detail" class="home-calendar-detail"><p class="empty">เลือกวันที่เพื่อดูรายการ</p></div>
         </section>
         <section class="panel home-highlights-panel"><div class="home-highlights-heading"><div><p class="eyebrow">SELECTED DATE</p><h3>เรื่องที่ควรรู้ในวันที่เลือก</h3></div><button class="mini-button" type="button" data-open-tab="today">ไปหน้ารายการที่ต้องทำ</button></div><div id="home-highlights" class="stack-list"><p class="empty">กำลังโหลดข้อมูล…</p></div></section>
@@ -207,9 +207,10 @@
     <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-dialog-title">
       <div class="profile-dialog-head"><div><p class="eyebrow">FAMILY PROFILES</p><h2 id="profile-dialog-title">ประวัติสมาชิกในบ้าน</h2></div><button id="profile-close" class="dialog-close" type="button" aria-label="ปิดหน้าต่าง">ปิด</button></div>
       <p class="dialog-intro">เพิ่มประวัติและตั้งค่าว่าใครดูหรือจัดการข้อมูลของแต่ละคนได้</p>
-      <div class="panel profile-create-panel">
+      <details class="panel profile-create-panel">
+        <summary class="fold-summary profile-create-summary">＋ สร้างประวัติสมาชิก</summary>
         <form id="profile-form" class="form-grid"><label>ชื่อสมาชิก<input id="profile-name" maxlength="80" placeholder="เช่น ตา, แม่, พ่อ" required></label><label>ไอคอนประจำตัว<select id="profile-avatar"><option value="heart">♡ หัวใจ</option><option value="flower">🌷 ดอกไม้</option><option value="sun">☀️ พระอาทิตย์</option><option value="star">⭐ ดาว</option><option value="cat">🐱 แมว</option><option value="dog">🐶 สุนัข</option><option value="person">☺️ คน</option><option value="moon">🌙 พระจันทร์</option><option value="leaf">🍃 ใบไม้</option><option value="home">🏡 บ้าน</option><option value="paw">🐾 รอยเท้า</option><option value="cloud">☁️ เมฆ</option></select></label><label>สีธีมประจำตัว<select id="profile-theme-color"><option value="#F6DCE5">ชมพูพาสเทล</option><option value="#F8E1C8">พีชอ่อน</option><option value="#F7E9A8">เหลืองวานิลลา</option><option value="#DDECCF">เขียวมิ้นต์</option><option value="#CDEBE2">เขียวทะเล</option><option value="#D8EAF7">ฟ้าอ่อน</option><option value="#D8DDF6">ลาเวนเดอร์</option><option value="#E8D8F2">ม่วงไลแลค</option><option value="#F4D8D9">โรส</option><option value="#E6E0D5">ครีมทราย</option></select></label><button class="primary full" type="submit">สร้างประวัติสมาชิก</button><p id="profile-message" class="message full" aria-live="polite"></p></form>
-      </div>
+      </details>
       <div id="profile-list" class="profile-list"></div>
     </dialog>
     <footer>ข้อมูลนี้ใช้ร่วมกันเฉพาะสมาชิกครอบครัวที่ได้รับอนุญาต · Family Care</footer>
