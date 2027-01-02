@@ -23,6 +23,7 @@ let householdChores = [];
 let familyMessages = [];
 let calendarMessages = [];
 let selectedPostDate = localDate();
+let showAllFamilyMessages = false;
 let activeFamilyMessage = null;
 let members = [];
 let profileDetails = [];
@@ -500,13 +501,16 @@ $("profile-form").addEventListener("submit",async(e)=>{
   }catch(err){msg("profile-message",err.message||"สร้างประวัติไม่สำเร็จ");}
   finally{button.disabled=false;}
 });
+function familyMessageDisplayDate(message){
+  return message.first_reminder_at?localDate(new Date(message.first_reminder_at)):localDate(new Date(message.created_at));
+}
 function homeEventsForDate(dateValue){
   const birthdayMembers=profileBirthdays.filter(p=>p.details?.birth_date?.slice(5,10)===dateValue.slice(5,10));
   return {
     care:calendarTasks.filter(t=>taskOccursOn(t,dateValue)).length,
     appointments:appointments.filter(a=>a.status==="scheduled"&&localDate(new Date(a.appointment_at))===dateValue).length,
     chores:householdChores.filter(c=>c.due_at&&localDate(new Date(c.due_at))===dateValue).length,
-    notes:calendarMessages.filter(m=>localDate(new Date(m.created_at))===dateValue).length,
+    notes:calendarMessages.filter(m=>familyMessageDisplayDate(m)===dateValue).length,
     birthdays:birthdayMembers.length
   };
 }
@@ -869,7 +873,8 @@ async function loadFamilyMessages(){
  const target=$("family-message-board");if(!target||!householdId)return;
  const {data:messages,error}=await supabase.from("family_messages").select("*").eq("household_id",householdId).order("created_at",{ascending:false}).limit(500);
  if(error){target.innerHTML='<p class="empty">โหลดโพสต์อิทไม่สำเร็จ: '+esc(error.message)+'</p>';return;}
- calendarMessages=messages||[];familyMessages=calendarMessages.filter(m=>localDate(new Date(m.created_at))===selectedPostDate);$("family-message-date").value=selectedPostDate;
+ calendarMessages=messages||[];familyMessages=showAllFamilyMessages?calendarMessages:calendarMessages.filter(m=>familyMessageDisplayDate(m)===selectedPostDate);$("family-message-date").value=selectedPostDate;
+ const viewButton=$("family-message-view-all");if(viewButton){viewButton.textContent=showAllFamilyMessages?"ดูตามวันที่":"ดูทั้งหมด";viewButton.setAttribute("aria-pressed",String(showAllFamilyMessages));}
  if(!familyMessages.length){target.innerHTML='<div class="postit-board-empty">🌷<strong>วันนี้ยังไม่มีกระดาษโน้ต</strong><span>แปะข้อความแรกไว้ให้คนในบ้านได้เลย</span></div>';return;}
  const ids=familyMessages.map(m=>m.id);
  const [rr,pr,readr]=await Promise.all([supabase.from("family_message_recipients").select("*").in("message_id",ids),supabase.from("family_message_replies").select("*").in("message_id",ids).order("created_at",{ascending:true}),supabase.from("family_message_reads").select("message_id,last_read_at").eq("household_id",householdId).eq("user_id",user.id).in("message_id",ids)]);
@@ -907,8 +912,9 @@ document.addEventListener("click",async event=>{
 async function respondToFamilyCall(messageId,mode,button){if(!messageId)return;button.disabled=true;try{const {data:recipient,error}=await supabase.from("family_message_recipients").select("accepted_at").eq("message_id",messageId).eq("recipient_user_id",user.id).single();if(error)throw error;if(!recipient.accepted_at){const {error:updateError}=await supabase.from("family_message_recipients").update({accepted_at:new Date().toISOString(),reminder_enabled:false}).eq("message_id",messageId).eq("recipient_user_id",user.id);if(updateError)throw updateError;}const {error:notifyError}=await supabase.functions.invoke("family-push",{body:{mode:"call_accepted",message_id:messageId,response_mode:mode}});if(notifyError)console.warn("Call response notification unavailable",notifyError);if(mode==="poke"){$("family-chat-dialog").close();msg("app-notice","สะกิดตอบกลับแล้ว 👋",true);await loadFamilyMessages();return;}const {data:message,error:messageError}=await supabase.from("family_messages").select("*").eq("id",messageId).single();if(messageError)throw messageError;familyMessages=[...familyMessages.filter(m=>m.id!==messageId),message];await openFamilyMessage(messageId);}catch(err){msg("family-chat-status",err.message||"ตอบรับการเรียกไม่สำเร็จ");}finally{button.disabled=false;}}$("family-chat-accept-call").addEventListener("click",()=>respondToFamilyCall($("family-chat-accept-call").dataset.messageId,$("family-chat-accept-call").dataset.responseMode||"chat",$("family-chat-accept-call")));$("family-chat-talk-call").addEventListener("click",()=>respondToFamilyCall($("family-chat-talk-call").dataset.messageId,"chat",$("family-chat-talk-call")));
 $("family-chat-close").addEventListener("click",()=>$("family-chat-dialog").close());
 $("family-chat-dialog").addEventListener("click",event=>{if(event.target===$("family-chat-dialog"))$("family-chat-dialog").close();});
-$("family-message-date").addEventListener("change",async()=>{selectedPostDate=$("family-message-date").value||localDate();await loadFamilyMessages();});
-$("family-message-today").addEventListener("click",async()=>{selectedPostDate=localDate();$("family-message-date").value=selectedPostDate;await loadFamilyMessages();});
+$("family-message-date").addEventListener("change",async()=>{showAllFamilyMessages=false;selectedPostDate=$("family-message-date").value||localDate();await loadFamilyMessages();});
+$("family-message-view-all").addEventListener("click",async()=>{showAllFamilyMessages=!showAllFamilyMessages;await loadFamilyMessages();});
+$("family-message-today").addEventListener("click",async()=>{showAllFamilyMessages=false;selectedPostDate=localDate();$("family-message-date").value=selectedPostDate;await loadFamilyMessages();});
 $("family-chat-reply-form").addEventListener("submit",async e=>{
  e.preventDefault();if(!activeFamilyMessage)return;const input=$("family-chat-input"),body=input.value.trim();if(!body)return;const button=e.submitter||e.target.querySelector("button");button.disabled=true;
  try{const {error}=await supabase.from("family_message_replies").insert({message_id:activeFamilyMessage.id,household_id:householdId,author_user_id:user.id,body});if(error)throw error;input.value="";await openFamilyMessage(activeFamilyMessage.id);}
@@ -931,10 +937,10 @@ $("family-message-form").addEventListener("submit",async e=>{
  const kind=$("family-message-kind").value;if(!title||!body){msg("family-message-status","ใส่หัวข้อและข้อความก่อนนะ");return;}if(kind!=="note"&&!selected.length){msg("family-message-status","เลือกคนที่ตอบกลับได้อย่างน้อย 1 คนก่อนนะ");return;}if(kind==="note"&&!selected.length&&($("family-message-reminder-date").value||$("family-message-reminder-time").value)){msg("family-message-status","เลือกผู้รับการเตือนความจำก่อนนะ");return;}
  const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
  try{
-  const options=$("family-message-options").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,8);const reminderDate=$("family-message-reminder-date").value,reminderTime=$("family-message-reminder-time").value;if(Boolean(reminderDate)!==Boolean(reminderTime))throw new Error("เลือกทั้งวันที่และเวลาเตือน หรือเว้นว่างทั้งคู่");let firstReminderAt=null;if(reminderDate&&reminderTime){const scheduled=new Date(`${reminderDate}T${reminderTime}:00+07:00`);if(Number.isNaN(scheduled.getTime())||scheduled.getTime()<=Date.now())throw new Error("เวลาเตือนต้องเป็นเวลาในอนาคต");firstReminderAt=scheduled.toISOString();}const {data:message,error}=await supabase.from("family_messages").insert({household_id:householdId,kind:$("family-message-kind").value,title,body,reply_options:options,first_reminder_at:firstReminderAt,sender_user_id:user.id}).select("*").single();if(error)throw error;
+  const options=$("family-message-options").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,8);const reminderDate=$("family-message-reminder-date").value,reminderTime=$("family-message-reminder-time").value;if(!reminderDate&&reminderTime)throw new Error("เลือกวันที่ก่อนกำหนดเวลาเตือนนะ");let firstReminderAt=null;if(reminderDate){const scheduled=new Date(`${reminderDate}T${reminderTime||"07:00"}:00+07:00`);if(Number.isNaN(scheduled.getTime())||scheduled.getTime()<=Date.now())throw new Error("วันที่และเวลาเริ่มแสดงต้องเป็นเวลาในอนาคต");firstReminderAt=scheduled.toISOString();}const {data:message,error}=await supabase.from("family_messages").insert({household_id:householdId,kind:$("family-message-kind").value,title,body,reply_options:options,first_reminder_at:firstReminderAt,sender_user_id:user.id}).select("*").single();if(error)throw error;
   if(selected.length){const {error:recipientError}=await supabase.from("family_message_recipients").insert(selected.map(recipient_user_id=>({message_id:message.id,household_id:householdId,recipient_user_id,reminder_enabled:true})));if(recipientError)throw recipientError;}
   const {error:pushError}=await supabase.functions.invoke("family-push",{body:{mode:"message",message_id:message.id}});if(pushError)console.warn("Family push delivery unavailable",pushError);
-  e.target.reset();closeCreateForm("family-message-form");msg("family-message-status","แปะโพสต์อิทบนกระดานแล้ว 💛",true);selectedPostDate=localDate();$("family-message-date").value=selectedPostDate;await loadFamilyMessages();
+  e.target.reset();closeCreateForm("family-message-form");msg("family-message-status","แปะโพสต์อิทบนกระดานแล้ว 💛",true);showAllFamilyMessages=false;selectedPostDate=reminderDate||localDate();$("family-message-date").value=selectedPostDate;await loadFamilyMessages();
  }catch(err){msg("family-message-status",err.message||"สร้างโพสต์อิทไม่สำเร็จ");}finally{button.disabled=false;}
 });
 async function loadAppointments(){
