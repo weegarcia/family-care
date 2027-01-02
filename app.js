@@ -247,6 +247,24 @@ async function acceptInvitation(){
       invitationProcessing=false;
       return;
     }
+    // A stale invite may remain in the URL or local storage after this account
+    // has already joined a household. Existing membership takes precedence:
+    // do not try to claim the invite again or block normal sign-in.
+    const {data:existingProfile,error:profileError}=await supabase
+      .from("family_profiles")
+      .select("id")
+      .eq("auth_user_id",data.session.user.id)
+      .limit(1)
+      .maybeSingle();
+    if(profileError) throw profileError;
+    if(existingProfile){
+      inviteToken=null;
+      clearStoredInvite();
+      history.replaceState({},document.title,location.pathname+location.search);
+      invitationProcessing=false;
+      await boot();
+      return;
+    }
     const {error}=await supabase.rpc("claim_family_invite",{p_token:inviteToken});
     if(error) throw error;
     inviteToken=null;
