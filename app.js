@@ -25,6 +25,8 @@ let calendarMessages = [];
 let selectedPostDate = localDate();
 let activeFamilyMessage = null;
 let members = [];
+let profileDetails = [];
+let profileBirthdays = [];
 let householdUsers = [];
 let profilePermissions = [];
 const taskFilters = {today:"all",list:"all"};
@@ -283,21 +285,24 @@ async function acceptInvitation(){
 async function refreshAll(){await loadMembers(); await Promise.all([loadTasks(),loadAppointments(),loadMedicines(),loadHouseholdChores(),loadFamilyMessages()]); renderToday();}
 
 async function loadMembers(){
-  const [profilesResult,usersResult,permissionsResult]=await Promise.all([
-    supabase.from("family_profiles").select("id,display_name,avatar_key,theme_color,auth_user_id,created_at").eq("household_id",householdId).order("created_at",{ascending:true}),
+  const [profilesResult,usersResult,permissionsResult,detailsResult]=await Promise.all([
+    supabase.from("family_profiles").select("id,display_name,avatar_key,theme_color,auth_user_id,created_by,created_at").eq("household_id",householdId).order("created_at",{ascending:true}),
     supabase.from("household_members").select("user_id,role").eq("household_id",householdId).order("joined_at",{ascending:true}),
-    supabase.from("family_profile_permissions").select("profile_id,member_user_id,can_view,can_manage").eq("household_id",householdId)
+    supabase.from("family_profile_permissions").select("profile_id,member_user_id,can_view,can_manage").eq("household_id",householdId),
+    supabase.from("family_profile_details").select("profile_id,phone,birth_date,blood_type,drug_allergies,food_allergies,allergy_reactions,emergency_notes,created_by,updated_at").eq("household_id",householdId)
   ]);
-  if(profilesResult.error||usersResult.error||permissionsResult.error){
+  if(profilesResult.error||usersResult.error||permissionsResult.error||detailsResult.error){
     msg("profile-message","โหลดข้อมูลสมาชิกหรือสิทธิ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
     $("member-preview").innerHTML='<span class="muted">โหลดรายชื่อไม่สำเร็จ</span>';return;
   }
   members=profilesResult.data||[];
+  profileDetails=detailsResult.data||[];
   householdUsers=(usersResult.data||[]).map(u=>({user_id:u.user_id,role:u.role,display_name:members.find(p=>p.auth_user_id===u.user_id)?.display_name||"สมาชิก"}));
   profilePermissions=permissionsResult.data||[];
-  members=members.map(p=>({...p,canView:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_view),canManage:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_manage)}));
+  members=members.map(p=>({...p,details:profileDetails.find(d=>d.profile_id===p.id)||null,canView:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_view),canManage:profilePermissions.some(x=>x.profile_id===p.id&&x.member_user_id===user.id&&x.can_manage)}));
+  profileBirthdays=members.filter(p=>p.details?.birth_date);
   applyUserTheme(members.find(p=>p.auth_user_id===user.id)||null);
-  $("member-preview").innerHTML=members.length?members.map(p=>{const account=householdUsers.find(u=>u.user_id===p.auth_user_id);return account&&account.user_id!==user.id?'<button type="button" class="member-chip member-quick-call" data-quick-call-user="'+esc(account.user_id)+'" aria-label="สะกิดด่วน '+esc(p.display_name)+'">'+esc(p.display_name)+'<small>สะกิดด่วน</small></button>':'<span class="member-chip">'+esc(p.display_name)+'</span>';}).join(""):'<span class="muted">ยังไม่มีสมาชิก</span>';
+  $("member-preview").innerHTML=members.length?members.map(p=>{const account=householdUsers.find(u=>u.user_id===p.auth_user_id);return account&&account.user_id!==user.id?'<button type="button" class="member-chip member-quick-call" data-quick-call-user="'+esc(account.user_id)+'" aria-label="สะกิดด่วน '+esc(p.display_name)+'">'+esc(p.display_name)+'</button>':'<span class="member-chip">'+esc(p.display_name)+'</span>';}).join(""):'<span class="muted">ยังไม่มีสมาชิก</span>';
   $("profile-list").innerHTML=members.length?members.map(profilePermissionHtml).join(""):'<p class="empty">ยังไม่มีประวัติสมาชิกในบ้าน</p>';
   populateProfileSelects();
   renderTaskFilters();
