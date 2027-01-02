@@ -383,7 +383,7 @@ body{
   .home-highlights-heading{align-items:flex-start;flex-direction:column}
 }
 
-.member-quick-call{display:inline-flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;font:inherit}.member-quick-call small{font-size:10px;font-weight:700;opacity:.78}.member-quick-call:disabled{opacity:.55;cursor:wait}.family-call-actions{display:flex;gap:8px;flex-wrap:wrap}.family-call-actions button{flex:1 1 140px}
+.member-quick-call{display:inline-flex;align-items:center;justify-content:center;gap:0;cursor:pointer;font:inherit}.member-quick-call:disabled{opacity:.55;cursor:wait}.family-call-actions{display:flex;gap:8px;flex-wrap:wrap}.family-call-actions button{flex:1 1 140px}
 
 /* Compact, independently collapsible family profiles */
 .profile-create-panel{padding:0;margin:0 0 10px}
@@ -412,3 +412,8 @@ body{
 .calendar-dot.birthday,.calendar-detail-dot.birthday{background:#d58c45}
 .calendar-birthday-list{padding:10px 12px;margin-top:8px;border-radius:10px;background:#fff2dc;color:#78542e;font-size:13px}
 @media(max-width:560px){.profile-create-panel .form-grid,.profile-detail-grid{grid-template-columns:1fr}.profile-card-summary{min-height:54px}.profile-card-toggle{font-size:10px}}
+
+.profile-medication-section ul{margin:6px 0 10px;padding-left:19px;color:#51483f;font-size:12px;line-height:1.7}
+.profile-medication-section li{padding:2px 0}
+.profile-medication-label{margin:8px 0 3px;font-size:12px;font-weight:700;color:#66503e}
+.profile-medication-section .mini-button{margin-top:4px}
