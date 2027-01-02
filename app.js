@@ -1199,7 +1199,7 @@ function renderInventory(){
   $("inventory-table-body").innerHTML=filtered.length?filtered.map(item=>{
     const days=item.estimate.days===null?"—":item.estimate.days<1?"< 1 วัน":inventoryNumber(item.estimate.days)+" วัน";
     const servings=item.estimate.servings===null?"":" · "+inventoryNumber(item.estimate.servings)+" "+esc(item.serving_unit);
-    return '<tr><td><span class="inventory-status '+item.estimate.status+'">'+inventoryStatusLabel(item.estimate.status)+'</span><strong>'+esc(item.title)+'</strong><small>'+esc(item.category)+'</small></td><td>'+esc(inventoryOwnerName(item))+'</td><td>'+inventoryNumber(item.estimate.quantity)+' '+esc(item.stock_unit)+'</td><td>'+days+'</td></tr>';
+    return '<tr><td><span class="inventory-status '+item.estimate.status+'">'+inventoryStatusLabel(item.estimate.status)+'</span><strong>'+esc(item.title)+'</strong><small>'+esc(item.category)+'</small></td><td>'+esc(inventoryOwnerName(item))+'</td><td>'+inventoryNumber(item.estimate.quantity)+' '+esc(item.stock_unit)+'</td><td>'+days+servings+'</td></tr>';
   }).join(""):'';
   $("inventory-table-empty").classList.toggle("hidden",filtered.length>0);
   $("inventory-cards").innerHTML=filtered.length?filtered.map(inventoryItemCard).join(""):'<p class="empty">ยังไม่มีรายการในสถานะนี้</p>';
