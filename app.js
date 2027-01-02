@@ -389,6 +389,14 @@ function profileDetailsFormHtml(profile){
     '<label>ข้อมูลสำคัญกรณีฉุกเฉิน<textarea name="emergency_notes" rows="2" maxlength="4000" placeholder="ข้อมูลที่ควรรู้เมื่อต้องช่วยเหลือฉุกเฉิน">'+esc(d.emergency_notes||'')+'</textarea></label>'+
     '<button type="submit" class="mini-button">บันทึกข้อมูลสมาชิก</button></form>';
 }
+function profileMedicationSummaryHtml(profile){
+  const meds=medications.filter(m=>m.subject_profile_id===profile.id);
+  const logs=medicationLogs.filter(l=>l.subject_profile_id===profile.id).slice(0,3);
+  const statusNames={taken:'กินแล้ว',not_taken:'ไม่ได้กิน',postponed:'เลื่อน',uncertain:'ไม่แน่ใจ'};
+  const medRows=meds.length?meds.map(m=>'<li><strong>'+esc(m.thai_name||m.english_name||m.generic_name||'ไม่ระบุชื่อยา')+'</strong> · '+(m.status==='stopped'?'หยุดติดตาม':'อยู่ในทะเบียน')+'</li>').join(''):'<li class="muted">ยังไม่มีรายการยาในทะเบียน</li>';
+  const logRows=logs.length?logs.map(l=>'<li>'+dateTime(l.event_at)+' · '+esc(statusNames[l.status]||l.status)+'</li>').join(''):'<li class="muted">ยังไม่มีประวัติการกินยา</li>';
+  return '<section class="profile-detail-section profile-medication-section"><h4>ทะเบียนยาและประวัติการกินยา</h4><p class="profile-medication-label">ยาที่บันทึกไว้</p><ul>'+medRows+'</ul><p class="profile-medication-label">ประวัติล่าสุด</p><ul>'+logRows+'</ul><button type="button" class="mini-button" data-open-tab="medicines">เปิดทะเบียนยา</button></section>';
+}
 function profilePermissionHtml(profile){
   const perms=profilePermissions.filter(p=>p.profile_id===profile.id);
   const allManage=householdUsers.length>0&&householdUsers.every(u=>perms.some(x=>x.member_user_id===u.user_id&&x.can_manage));
@@ -405,7 +413,7 @@ function profilePermissionHtml(profile){
   const summary='<summary class="profile-card-summary"><span class="member-avatar">'+avatar+'</span><span class="profile-card-title"><strong>'+esc(profile.display_name)+'</strong><small>'+(profile.auth_user_id?'มีบัญชีเข้าใช้':'ประวัติสมาชิก')+'</small></span><span class="profile-card-toggle">แตะเพื่อดูข้อมูล</span></summary>';
   return '<details class="profile-card" data-profile-permissions="'+profile.id+'" style="--profile-theme:'+theme+'">'+summary+
     '<div class="profile-card-content">'+rename+styleEditor+invite+
-    '<section class="profile-detail-section"><h4>ข้อมูลสมาชิกและข้อมูลฉุกเฉิน</h4>'+profileDetailsFormHtml(profile)+'</section>'+controls+
+    '<section class="profile-detail-section"><h4>ข้อมูลสมาชิกและข้อมูลฉุกเฉิน</h4>'+profileDetailsFormHtml(profile)+'</section>'+profileMedicationSummaryHtml(profile)+controls+
     '</div></details>';
 }
 function populateProfileSelects(){
@@ -1036,6 +1044,7 @@ async function loadMedicines(){
   }));
   $("medicine-list").innerHTML=medications.length?medications.map(medicationCardHtml).join(""):'<p class="empty">ยังไม่มีทะเบียนยา เพิ่มยาของแต่ละคนแยกตามประวัติสุขภาพได้เลย</p>';
   refreshTaskMedicationSelect();
+  await loadMembers();
 }
 $("medicine-form").addEventListener("submit",async(e)=>{
  e.preventDefault();
