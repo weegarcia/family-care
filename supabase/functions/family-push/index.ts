@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
         .select("accepted_at").eq("message_id", call.id).eq("recipient_user_id", userData.user.id).maybeSingle();
       if (acceptedError || !accepted?.accepted_at) return json({ error: "Call acceptance not found" }, 403);
       const quiet = bangkokHour() < 7 || bangkokHour() >= 22;
-      const payload = { title: "มีคนตอบรับเสียงเรียกแล้ว 📣", body: "เปิด Family Care เพื่อเริ่มพูดคุย", url: "./#postit-" + call.id, tag: "family-call-accepted-" + call.id };
+      const responseMode = body.response_mode === "poke" ? "poke" : "chat";\n      const payload = { title: responseMode === "poke" ? "มีคนสะกิดตอบกลับแล้ว 👋" : "มีคนตอบรับและพร้อมพูดคุย 💬", body: responseMode === "poke" ? "อีกฝ่ายรับรู้แล้ว เปิด Family Care หากต้องการคุยต่อ" : "เปิด Family Care เพื่อเริ่มพูดคุย", url: "./#postit-" + call.id, tag: "family-call-response-" + call.id + "-" + responseMode };
       if (quiet) {
         const { error } = await admin.from("family_push_queue").insert({
           household_id: call.household_id, recipient_user_id: call.sender_user_id, title: payload.title,
