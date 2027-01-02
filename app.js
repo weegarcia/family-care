@@ -492,11 +492,13 @@ $("profile-form").addEventListener("submit",async(e)=>{
   finally{button.disabled=false;}
 });
 function homeEventsForDate(dateValue){
+  const birthdayMembers=profileBirthdays.filter(p=>p.details?.birth_date?.slice(5,10)===dateValue.slice(5,10));
   return {
     care:calendarTasks.filter(t=>taskOccursOn(t,dateValue)).length,
     appointments:appointments.filter(a=>a.status==="scheduled"&&localDate(new Date(a.appointment_at))===dateValue).length,
     chores:householdChores.filter(c=>c.due_at&&localDate(new Date(c.due_at))===dateValue).length,
-    notes:calendarMessages.filter(m=>localDate(new Date(m.created_at))===dateValue).length
+    notes:calendarMessages.filter(m=>localDate(new Date(m.created_at))===dateValue).length,
+    birthdays:birthdayMembers.length
   };
 }
 function renderHomeCalendar(selectedDate){
@@ -507,7 +509,7 @@ function renderHomeCalendar(selectedDate){
   const cellCount=Math.ceil((offset+daysInMonth)/7)*7;
   const cells=Array.from({length:cellCount},(_,i)=>{
     const date=new Date(year,month,1-offset+i),value=localDate(date),events=homeEventsForDate(value);
-    const dots=[["care",events.care],["appointment",events.appointments],["chore",events.chores],["note",events.notes]].filter(x=>x[1]>0).map(([type])=>'<i class="calendar-dot '+type+'" aria-hidden="true"></i>').join("");
+    const dots=[["care",events.care],["appointment",events.appointments],["chore",events.chores],["note",events.notes],["birthday",events.birthdays]].filter(x=>x[1]>0).map(([type])=>'<i class="calendar-dot '+type+'" aria-hidden="true"></i>').join("");
     const classes=["calendar-day",date.getMonth()!==month?"outside-month":"",value===selectedDate?"selected":"",value===localDate()?"today":""].filter(Boolean).join(" ");
     return '<button type="button" class="'+classes+'" data-calendar-date="'+value+'" aria-label="'+date.toLocaleDateString("th-TH",{dateStyle:"full"})+' มี '+Object.values(events).reduce((a,b)=>a+b,0)+' รายการ"><span>'+date.getDate()+'</span><span class="calendar-dots">'+dots+'</span></button>';
   }).join("");
@@ -515,8 +517,11 @@ function renderHomeCalendar(selectedDate){
   const events=homeEventsForDate(selectedDate);
   const types=[["care","กิจวัตรและการดูแล","today"],["appointment","นัดหมายและธุระ","appointments"],["chore","งานที่ฝากช่วย","household-chores"],["note","โพสต์อิท","family-messages"]];
   const active=types.filter(([key])=>events[key]>0);
+  const birthdayNames=profileBirthdays.filter(p=>p.details?.birth_date?.slice(5,10)===selectedDate.slice(5,10)).map(p=>p.display_name);
   $("home-calendar-detail").innerHTML='<div class="calendar-detail-date">'+new Date(selectedDate+"T12:00:00").toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long"})+'</div>'+
-    (active.length?active.map(([key,label,tab])=>'<button type="button" class="calendar-detail-link" data-open-tab="'+tab+'" data-calendar-date="'+selectedDate+'"><span class="calendar-detail-dot '+key+'"></span><span>'+label+'</span><strong>'+events[key]+' รายการ</strong><span class="calendar-arrow" aria-hidden="true">›</span></button>').join(""):'<p class="empty calendar-empty">วันนี้ยังไม่มีรายการที่กำหนดไว้ ♡</p>');
+    (active.length?active.map(([key,label,tab])=>'<button type="button" class="calendar-detail-link" data-open-tab="'+tab+'" data-calendar-date="'+selectedDate+'"><span class="calendar-detail-dot '+key+'"></span><span>'+label+'</span><strong>'+events[key]+' รายการ</strong><span class="calendar-arrow" aria-hidden="true">›</span></button>').join(""):"")+
+    (birthdayNames.length?'<div class="calendar-birthday-list">🎂 วันเกิด: '+birthdayNames.map(esc).join(" · ")+'</div>':"")+
+    (!active.length&&!birthdayNames.length?'<p class="empty calendar-empty">วันนี้ยังไม่มีรายการที่กำหนดไว้ ♡</p>':"");
 }
 function renderHome(){
   const dateValue=selectedTaskDate||localDate();
