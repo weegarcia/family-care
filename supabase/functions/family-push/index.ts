@@ -88,9 +88,16 @@ Deno.serve(async (req) => {
       for (const r of due || []) {
         sent += await sendToUser(r.recipient_user_id, "ยังมีโพสต์อิทที่รอคำตอบ 💌", "เปิด Family Care เพื่ออ่านข้อความจากคนในบ้าน",
           r.message_id, "./#postit-" + r.message_id, `family-message-${r.message_id}-reminder-${r.reminder_count + 1}`, true);
-        const next = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-        await admin.from("family_message_recipients").update({ reminder_count: r.reminder_count + 1, next_reminder_at: next.toISOString() })
-          .eq("message_id", r.message_id).eq("recipient_user_id", r.recipient_user_id).is("replied_at", null);
+        const { data: messageKind } = await admin.from("family_messages").select("kind").eq("id", r.message_id).maybeSingle();
+        if (messageKind?.kind === "note") {
+          // A memory reminder is one-shot: it has no chat reply to stop repetition.
+          await admin.from("family_message_recipients").update({ reminder_enabled: false, reminder_count: r.reminder_count + 1, next_reminder_at: null })
+            .eq("message_id", r.message_id).eq("recipient_user_id", r.recipient_user_id).is("replied_at", null);
+        } else {
+          const next = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+          await admin.from("family_message_recipients").update({ reminder_count: r.reminder_count + 1, next_reminder_at: next.toISOString() })
+            .eq("message_id", r.message_id).eq("recipient_user_id", r.recipient_user_id).is("replied_at", null);
+        }
       }
       return json({ ok: true, queued, remindersChecked: due?.length || 0, remindersSent: sent });
     }
