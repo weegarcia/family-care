@@ -45,14 +45,25 @@ const sendToUser = (userId: string, title: string, body: string, messageId: stri
 
 async function processQueuedPushes() {
   if (bangkokHour() < 7 || bangkokHour() >= 22) return { checked: 0, sent: 0, quietHours: true };
-  const { data: rows, error } = await admin.from("family_push_queue").select("id,recipient_user_id,title,body,url,tag")
+  const { data: rows, error } = await admin.from("family_push_queue").select("id,household_id,profile_id,recipient_user_id,title,body,url,tag")
     .is("sent_at", null).lte("available_at", new Date().toISOString()).order("available_at").limit(100);
   if (error) throw error;
   let sent = 0;
   for (const row of rows || []) {
-    await sendPayload(row.recipient_user_id, { title: row.title, body: row.body, url: row.url, tag: row.tag });
+    const { data: membership } = await admin.from("household_members").select("role").eq("household_id", row.household_id).eq("user_id", row.recipient_user_id).maybeSingle();
+    let canStillView = !!membership;
+    if (canStillView && row.profile_id) {
+      const [{ data: profile }, { data: permission }] = await Promise.all([
+        admin.from("family_profiles").select("auth_user_id").eq("id", row.profile_id).eq("household_id", row.household_id).maybeSingle(),
+        admin.from("family_profile_permissions").select("can_view,can_manage").eq("profile_id", row.profile_id).eq("household_id", row.household_id).eq("member_user_id", row.recipient_user_id).maybeSingle()
+      ]);
+      canStillView = !!profile && (membership.role === "owner" || profile.auth_user_id === row.recipient_user_id || !!permission?.can_view || !!permission?.can_manage);
+    }
+    if (canStillView) {
+      await sendPayload(row.recipient_user_id, { title: row.title, body: row.body, url: row.url, tag: row.tag });
+      sent++;
+    }
     await admin.from("family_push_queue").update({ sent_at: new Date().toISOString() }).eq("id", row.id).is("sent_at", null);
-    sent++;
   }
   return { checked: rows?.length || 0, sent, quietHours: false };
 }
@@ -122,7 +133,7 @@ Deno.serve(async (req) => {
         const payload = { title: "มีการอัปเดตใน Family Care", body: String(body.event_label || "มีข้อมูลที่คุณเข้าถึงได้ถูกอัปเดต"), url: "./", tag: String(body.event_key || crypto.randomUUID()) + ":" + recipientId };
         if (quiet) {
           const { error } = await admin.from("family_push_queue").insert({
-            household_id: householdId, recipient_user_id: recipientId, title: payload.title, body: payload.body,
+            household_id: householdId, profile_id: profileId, recipient_user_id: recipientId, title: payload.title, body: payload.body,
             url: payload.url, tag: payload.tag, available_at: availableAt
           });
           if (error) throw error;
