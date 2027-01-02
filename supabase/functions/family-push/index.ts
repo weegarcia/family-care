@@ -88,9 +88,16 @@ Deno.serve(async (req) => {
       for (const r of due || []) {
         sent += await sendToUser(r.recipient_user_id, "ยังมีโพสต์อิทที่รอคำตอบ 💌", "เปิด Family Care เพื่ออ่านข้อความจากคนในบ้าน",
           r.message_id, "./#postit-" + r.message_id, `family-message-${r.message_id}-reminder-${r.reminder_count + 1}`, true);
-        const next = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-        await admin.from("family_message_recipients").update({ reminder_count: r.reminder_count + 1, next_reminder_at: next.toISOString() })
-          .eq("message_id", r.message_id).eq("recipient_user_id", r.recipient_user_id).is("replied_at", null);
+        const { data: messageKind } = await admin.from("family_messages").select("kind").eq("id", r.message_id).maybeSingle();
+        if (messageKind?.kind === "note") {
+          // A memory reminder is one-shot: it has no chat reply to stop repetition.
+          await admin.from("family_message_recipients").update({ reminder_enabled: false, reminder_count: r.reminder_count + 1, next_reminder_at: null })
+            .eq("message_id", r.message_id).eq("recipient_user_id", r.recipient_user_id).is("replied_at", null);
+        } else {
+          const next = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+          await admin.from("family_message_recipients").update({ reminder_count: r.reminder_count + 1, next_reminder_at: next.toISOString() })
+            .eq("message_id", r.message_id).eq("recipient_user_id", r.recipient_user_id).is("replied_at", null);
+        }
       }
       return json({ ok: true, queued, remindersChecked: due?.length || 0, remindersSent: sent });
     }
@@ -149,6 +156,28 @@ Deno.serve(async (req) => {
     if (!token) return json({ error: "Missing login" }, 401);
     const { data: userData, error: userError } = await admin.auth.getUser(token);
     if (userError || !userData.user || userData.user.is_anonymous) return json({ error: "Invalid login" }, 401);
+    if (body.mode === "call_accepted") {
+      if (typeof body.message_id !== "string") return json({ error: "Invalid request" }, 400);
+      const { data: call, error: callError } = await admin.from("family_messages")
+        .select("id,title,sender_user_id,household_id,kind").eq("id", body.message_id).maybeSingle();
+      if (callError || !call || call.kind !== "call") return json({ error: "Call not found" }, 404);
+      const { data: accepted, error: acceptedError } = await admin.from("family_message_recipients")
+        .select("accepted_at").eq("message_id", call.id).eq("recipient_user_id", userData.user.id).maybeSingle();
+      if (acceptedError || !accepted?.accepted_at) return json({ error: "Call acceptance not found" }, 403);
+      const quiet = bangkokHour() < 7 || bangkokHour() >= 22;
+      const payload = { title: "มีคนตอบรับเสียงเรียกแล้ว 📣", body: "เปิด Family Care เพื่อเริ่มพูดคุย", url: "./#postit-" + call.id, tag: "family-call-accepted-" + call.id };
+      if (quiet) {
+        const { error } = await admin.from("family_push_queue").insert({
+          household_id: call.household_id, recipient_user_id: call.sender_user_id, title: payload.title,
+          body: payload.body, url: payload.url, tag: payload.tag, available_at: nextBangkokMorning()
+        });
+        if (error) throw error;
+        return json({ ok: true, queued: 1, quietHours: true });
+      }
+      const sent = await sendPayload(call.sender_user_id, payload);
+      return json({ ok: true, sent, queued: 0, quietHours: false });
+    }
+
     if (body.mode !== "message" || typeof body.message_id !== "string") return json({ error: "Invalid request" }, 400);
     const { data: message, error: messageError } = await admin.from("family_messages").select("id,title,body,sender_user_id,household_id").eq("id", body.message_id).maybeSingle();
     if (messageError || !message || message.sender_user_id !== userData.user.id) return json({ error: "Message not found" }, 404);
